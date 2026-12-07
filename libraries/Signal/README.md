@@ -2,9 +2,9 @@
 
 Signal is a yield-safe signal whose handlers run on a recycled thread
 
-connect handlers, then fire values to all of them. each handler runs with [Thread](https://every-luau.github.io/docs/thread), so one that yields doesn't hold up the others, and connecting returns a [Connection](https://every-luau.github.io/docs/connection) that removes it
+connect handlers, then fire values to all of them. each handler runs with [Thread](https://every-luau.github.io/thread), so one that yields doesn't hold up the others, and connecting returns a [Connection](https://every-luau.github.io/connection) that removes it
 
-**[Documentation](https://every-luau.github.io/docs/signal)**
+**[Documentation](https://every-luau.github.io/signal)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Signal = { name = "every/signal", version = "^0.0.1" }
 embr install
 ```
 
-installs [Thread](https://every-luau.github.io/docs/thread) and [Connection](https://every-luau.github.io/docs/connection) with it
+installs [Thread](https://every-luau.github.io/thread) and [Connection](https://every-luau.github.io/connection) with it
 
 ## Usage
 

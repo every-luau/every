@@ -4,7 +4,7 @@ Elo rates players from the matches they play against each other
 
 build a config with `Elo.new` and its `set_` methods, then pass it to `Elo.rate` after each match. the winner takes points from the loser, more of them when the loser was rated higher. `Elo.percentile` and `Elo.rating_at_percentile` turn a rating into a rank and back
 
-**[Documentation](https://every-luau.github.io/docs/elo)**
+**[Documentation](https://every-luau.github.io/elo)**
 
 ## Installation
 

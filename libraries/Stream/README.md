@@ -2,9 +2,9 @@
 
 Stream follows values over time and builds reactive code out of them
 
-chain methods like `map`, `filter` or `switch` to make new streams, then `listen` or `each` to use the values. to hold a value you set, use [Atom](https://every-luau.github.io/docs/atom), which is a stream too. to follow sets of things that come and go, like players or tagged parts, use [Observable](https://every-luau.github.io/docs/observable). to build UI out of streams, use [Mount](https://every-luau.github.io/docs/mount)
+chain methods like `map`, `filter` or `switch` to make new streams, then `listen` or `each` to use the values. to hold a value you set, use [Atom](https://every-luau.github.io/atom), which is a stream too. to follow sets of things that come and go, like players or tagged parts, use [Observable](https://every-luau.github.io/observable). to build UI out of streams, use [Mount](https://every-luau.github.io/mount)
 
-**[Documentation](https://every-luau.github.io/docs/stream)**
+**[Documentation](https://every-luau.github.io/stream)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Stream = { name = "every/stream", version = "^0.0.1" }
 embr install
 ```
 
-installs [Connection](https://every-luau.github.io/docs/connection), [Thread](https://every-luau.github.io/docs/thread) and [Void](https://every-luau.github.io/docs/void) with it
+installs [Connection](https://every-luau.github.io/connection), [Thread](https://every-luau.github.io/thread) and [Void](https://every-luau.github.io/void) with it
 
 ## Usage
 

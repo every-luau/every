@@ -4,7 +4,7 @@ Gradient animates UIGradients, with ready presets for text, frames and strokes
 
 a gradient paints every target you add to it: the UIGradient of a GuiObject, of a UIStroke, or a UIGradient itself. its colors and transparency slide, and its angle turns or sways. `Gradient.preset` builds a ready one, like `Rainbow`, `Gold` or `Electric`, and most presets paint strokes with their own colors too
 
-**[Documentation](https://every-luau.github.io/docs/gradient)**
+**[Documentation](https://every-luau.github.io/gradient)**
 
 ## Installation
 

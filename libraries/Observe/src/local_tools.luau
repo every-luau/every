@@ -7,6 +7,7 @@ const tools = require("./tools")
 --[=[
 	@within Observe
 	@function local_tools
+	@client
 	@return Observable<Tool>
 	@error "Observe.local_tools only exists on the client"
 

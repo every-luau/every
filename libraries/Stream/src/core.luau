@@ -15,7 +15,6 @@ type Stream<T> = stream_types.Stream<T>
 type Connection = Connection.Connection
 type Void = Void.Void
 
--- the producer of a Stream, called once per subscription
 export type Producer<T> = (emit: (T) -> (), void: Void) -> ()
 
 const methods: any = {}
@@ -53,22 +52,15 @@ const function is(value: any): boolean
 	return type(value) == "table" and getmetatable(value) == methods
 end
 
--- runs the producer of `stream` for `listener`, with `void` holding what it
--- starts, and returns `void`
 const function run(stream: any, listener: (...any) -> (), void: Void): Void
 	stream._producer(listener, void)
 	return void
 end
 
--- subscribes `listener` to a stream without a Connection, for
--- operators. cleaning the Void it returns ends the subscription
 const function subscribe(stream: any, listener: (...any) -> ()): Void
 	return run(stream, listener, Void.new())
 end
 
--- subscribes to `stream` with `on_value`, which gets a `finish` function that
--- ends the subscription. `finish` works even while `stream` is still being
--- subscribed to, and nothing is passed on once it was called
 const function until_finished(stream: any, on_value: (finish: () -> (), ...any) -> ()): Void
 	local finished = false
 	const void = Void.new()
@@ -78,13 +70,16 @@ const function until_finished(stream: any, on_value: (finish: () -> (), ...any) 
 		void:clean()
 	end
 
-	run(stream, function(...: any)
-		if not finished then
-			on_value(finish, ...)
-		end
-	end, void)
+	run(
+		stream,
+		function(...: any)
+			if not finished then
+				on_value(finish, ...)
+			end
+		end,
+		void
+	)
 
-	-- `finish` was called while the producer still added things
 	if finished then
 		void:clean()
 	end
@@ -92,15 +87,15 @@ const function until_finished(stream: any, on_value: (finish: () -> (), ...any) 
 	return void
 end
 
--- subscribes to `stream`, and gives `on_value` a Void for each value, cleaned
--- when the next one comes or the subscription ends. for operators, without
--- threads
 const function tidy(stream: any, on_value: (value: any, value_void: Void) -> ()): Void
 	const value_void = Void.new()
-	const source = subscribe(stream, function(value: any)
-		value_void:clean()
-		on_value(value, value_void)
-	end)
+	const source = subscribe(
+		stream,
+		function(value: any)
+			value_void:clean()
+			on_value(value, value_void)
+		end
+	)
 
 	const void = Void.new()
 	void:add(function()
@@ -110,26 +105,26 @@ const function tidy(stream: any, on_value: (value: any, value_void: Void) -> ())
 	return void
 end
 
--- subscribes `listener` and returns a Void that ends the subscription, after
--- which nothing is passed on
 const function open(stream: any, listener: (...any) -> ()): Void
 	local active = true
-	const source = subscribe(stream, function(...: any)
-		if active then
-			listener(...)
+	const source = subscribe(
+		stream,
+		function(...: any)
+			if active then
+				listener(...)
+			end
 		end
-	end)
+	)
 
 	const void = Void.new()
 	void:add(function()
 		active = false
 		source:clean()
 	end)
+
 	return void
 end
 
--- a Connection that cleans `void`, kept by `stream` until it is disconnected
--- so [Stream:destroy] can disconnect it
 const function track(stream: any, void: Void): Connection
 	const connections: Void = stream._connections
 	local connection: Connection
@@ -181,19 +176,23 @@ end
 ]=]
 function methods.each<T>(self: Stream<T>, callback: (value: T, void: Void) -> (), predicate: ((value: T) -> boolean)?): Connection
 	const value_void = Void.new()
-	const source = open(self, function(value: T)
-		value_void:clean()
-		if predicate and not predicate(value) then
-			return
+	const source = open(
+		self,
+		function(value: T)
+			value_void:clean()
+			if predicate and not predicate(value) then
+				return
+			end
+			Thread(callback, value, value_void)
 		end
-		Thread(callback, value, value_void)
-	end)
+	)
 
 	const void = Void.new()
 	void:add(function()
 		source:clean()
 		value_void:clean()
 	end)
+
 	return track(self, void)
 end
 
@@ -216,14 +215,17 @@ function methods.wait<T>(self: Stream<T>): T
 	local yielded = false
 	local result: T
 
-	until_finished(self, function(finish, value: T)
-		finish()
-		received = true
-		result = value
-		if yielded then
-			task.spawn(thread, value)
+	until_finished(
+		self,
+		function(finish, value: T)
+			finish()
+			received = true
+			result = value
+			if yielded then
+				task.spawn(thread, value)
+			end
 		end
-	end)
+	)
 
 	if received then
 		return result

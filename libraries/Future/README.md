@@ -4,7 +4,7 @@ Future is a value available later, with chaining, combinators and cancellation
 
 create one with an executor that calls `pass` or `fail`, then `await` it, chain it with `and_then` and `catch`, or race it against a `timeout`. a future settles once: it's resolved, rejected or cancelled, and stays that way
 
-**[Documentation](https://every-luau.github.io/docs/future)**
+**[Documentation](https://every-luau.github.io/future)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Future = { name = "every/future", version = "^0.0.1" }
 embr install
 ```
 
-installs [Thread](https://every-luau.github.io/docs/thread) with it
+installs [Thread](https://every-luau.github.io/thread) with it
 
 ## Usage
 

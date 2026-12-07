@@ -6,7 +6,7 @@ Schema describes the shape of a value once, to check it, repair it, and turn it 
 
 the type of the values follows from the schema, down to the names of an enum and the variants of a tagged union, so it is never written twice
 
-**[Documentation](https://every-luau.github.io/docs/schema)**
+**[Documentation](https://every-luau.github.io/schema)**
 
 ## Installation
 
@@ -19,7 +19,7 @@ Schema = { name = "every/schema", version = "^0.0.1" }
 embr install
 ```
 
-installs Lync with it
+installs [Lync](https://github.com/Axp3cter/Lync) and [Table](https://every-luau.github.io/table) with it
 
 ## Usage
 

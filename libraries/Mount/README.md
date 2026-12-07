@@ -2,9 +2,9 @@
 
 Mount builds instances out of props, where any property can be a stream
 
-calling the module applies props to an instance, and `Mount.create` makes a new one. a property given a [Stream](https://every-luau.github.io/docs/stream) or a ValueBase follows it, events take functions, and children can be instances, streams or `Mount.create`. disconnecting the returned [Connection](https://every-luau.github.io/docs/connection) undoes everything
+calling the module applies props to an instance, and `Mount.create` makes a new one. a property given a [Stream](https://every-luau.github.io/stream) or a ValueBase follows it, events take functions, and children can be instances, streams or `Mount.create`. disconnecting the returned [Connection](https://every-luau.github.io/connection) undoes everything
 
-**[Documentation](https://every-luau.github.io/docs/mount)**
+**[Documentation](https://every-luau.github.io/mount)**
 
 ## Installation
 
@@ -18,7 +18,7 @@ Mount = { name = "every/mount", version = "^0.0.1" }
 embr install
 ```
 
-installs [Connection](https://every-luau.github.io/docs/connection), [Stream](https://every-luau.github.io/docs/stream) and [Void](https://every-luau.github.io/docs/void) with it. add [Atom](https://every-luau.github.io/docs/atom) to your own dependencies for values you set, and `Stream` for other streams
+installs [Connection](https://every-luau.github.io/connection), [Stream](https://every-luau.github.io/stream) and [Void](https://every-luau.github.io/void) with it. add [Atom](https://every-luau.github.io/atom) to your own dependencies for values you set, and `Stream` for other streams
 
 ## Usage
 

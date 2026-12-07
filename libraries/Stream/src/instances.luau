@@ -32,21 +32,19 @@ const new = core.new
 const function character(player: Player): Stream<Model?>
 	return new(function(emit: (Model?) -> (), void: Void)
 		void:add(player.CharacterAdded:Connect(emit))
-		void:add(player.CharacterRemoving:Connect(function()
-			emit(nil)
-		end))
+		void:add(
+			player.CharacterRemoving:Connect(function()
+				emit(nil)
+			end)
+		)
 		emit(player.Character)
 	end)
 end
 
--- the first child, or descendant when `deep`, of `root` named `name`, kept up
--- to date as instances are added, removed and renamed
 const function first_in(root: Instance, name: string, class_name: string?, deep: boolean, label: string): Stream<Instance?>
 	const added = if deep then root.DescendantAdded else root.ChildAdded
 	const removed = if deep then root.DescendantRemoving else root.ChildRemoved
 
-	-- the first match, skipping `leaving` and what is inside it, since
-	-- DescendantRemoving fires before it is gone
 	const function find(leaving: Instance?): Instance?
 		const found = root:FindFirstChild(name, deep)
 		if found == nil or leaving == nil or (found ~= leaving and not found:IsDescendantOf(leaving)) then
@@ -62,8 +60,6 @@ const function first_in(root: Instance, name: string, class_name: string?, deep:
 	end
 
 	return new(function(emit: (Instance?) -> (), void: Void)
-		-- off while the current instances are added and after cleanup, so it
-		-- searches once on subscribe and never emits once stopped
 		local active = false
 		local last: any = {}
 
@@ -77,23 +73,25 @@ const function first_in(root: Instance, name: string, class_name: string?, deep:
 				return
 			end
 			if found and class_name and not found:IsA(class_name) then
-				error(`[Stream.{label}] '{name}' in {root:GetFullName()} should be a {class_name}, got a {found.ClassName}`)
+				error(
+					`[Stream.{label}] '{name}' in {root:GetFullName()} should be a {class_name}, got a {found.ClassName}`
+				)
 			end
 			last = found
 			emit(found)
 		end
 
-		-- follows the name of every instance inside `root`, since a rename can
-		-- change the match
 		const renamed: { [Instance]: RBXScriptConnection } = {}
 
 		const function watch(instance: Instance)
 			if renamed[instance] then
 				return
 			end
+
 			renamed[instance] = instance:GetPropertyChangedSignal("Name"):Connect(function()
 				update(nil)
 			end)
+
 			update(nil)
 		end
 
@@ -106,8 +104,6 @@ const function first_in(root: Instance, name: string, class_name: string?, deep:
 			end
 		end
 
-		-- connected first, so what changes while the current instances are
-		-- watched isn't missed
 		void:add(added:Connect(watch))
 		void:add(removed:Connect(unwatch))
 		for _, instance in if deep then root:GetDescendants() else root:GetChildren() do
@@ -119,9 +115,11 @@ const function first_in(root: Instance, name: string, class_name: string?, deep:
 
 		void:add(function()
 			active = false
+
 			for _, connection in renamed do
 				connection:Disconnect()
 			end
+
 			table.clear(renamed)
 		end)
 	end)
@@ -163,7 +161,6 @@ const function descendant(root: Instance, name: string, class_name: string?): St
 	return first_in(root, name, class_name, true, "descendant")
 end
 
--- the stream `project` returns for the latest instance, or nil while it is nil
 const function follow(stream: Stream<any>, project: (instance: Instance) -> Stream<any>): any
 	return stream:switch(function(instance: Instance?): Stream<any>
 		return if instance then project(instance) else sources.of(nil)
@@ -184,9 +181,12 @@ end
 	```
 ]=]
 function methods.property<T>(self: Stream<T>, name: string): any
-	return follow(self, function(instance: Instance)
-		return sources.property(instance, name)
-	end)
+	return follow(
+		self,
+		function(instance: Instance)
+			return sources.property(instance, name)
+		end
+	)
 end
 
 --[=[
@@ -199,9 +199,12 @@ end
 	it emits nil
 ]=]
 function methods.attribute<T>(self: Stream<T>, name: string): any
-	return follow(self, function(instance: Instance)
-		return sources.attribute(instance, name)
-	end)
+	return follow(
+		self,
+		function(instance: Instance)
+			return sources.attribute(instance, name)
+		end
+	)
 end
 
 --[=[
@@ -215,9 +218,12 @@ end
 	emits nil
 ]=]
 function methods.child<T>(self: Stream<T>, name: string, class_name: string?): any
-	return follow(self, function(instance: Instance)
-		return child(instance, name, class_name)
-	end)
+	return follow(
+		self,
+		function(instance: Instance)
+			return child(instance, name, class_name)
+		end
+	)
 end
 
 --[=[
@@ -231,9 +237,12 @@ end
 	it emits nil
 ]=]
 function methods.descendant<T>(self: Stream<T>, name: string, class_name: string?): any
-	return follow(self, function(instance: Instance)
-		return descendant(instance, name, class_name)
-	end)
+	return follow(
+		self,
+		function(instance: Instance)
+			return descendant(instance, name, class_name)
+		end
+	)
 end
 
 return {

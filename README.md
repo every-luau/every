@@ -7,7 +7,9 @@ Documentation: https://every-luau.github.io
 | Library | |
 | --- | --- |
 | [AlphaTween](libraries/AlphaTween) | AlphaTween plays a tween that hands an eased alpha to a callback, to animate anything. |
+| [Analystic](libraries/Analystic) | Analystic logs economy, funnel, journey and custom events to AnalyticsService, and follows currencies saved with Tome. |
 | [Atom](libraries/Atom) | Atom is a value you set and follow like a stream. |
+| [Badge](libraries/Badge) | Badge gives badges, checks who owns them and reads their info, with retries and a cache. |
 | [BetterScale](libraries/BetterScale) | BetterScale scales a UIScale with the size of its gui, configured with attributes. |
 | [Brio](libraries/Brio) | Brio holds a value while it is alive, and cleans what was made for it once it dies. |
 | [Caffeine](libraries/Caffeine) | Caffeine keeps unanchored parts from falling asleep in Roblox physics. |
@@ -18,19 +20,23 @@ Documentation: https://every-luau.github.io
 | [Future](libraries/Future) | Future is a value available later, with chaining, combinators and cancellation. |
 | [Gradient](libraries/Gradient) | Gradient animates UIGradients, with ready presets for text, frames and strokes. |
 | [Kernel](libraries/Kernel) | Kernel adds roles, commands and a log on top of the Konsole command console. |
+| [Leaderboard](libraries/Leaderboard) | Leaderboard ranks players on any value saved in a DataStore, with the order you choose, extra data and countries. |
 | [Lifecycle](libraries/Lifecycle) | Lifecycle builds objects whose lifecycle hooks are registered with chainable calls. |
 | [Loop](libraries/Loop) | Loop calls a callback every few seconds, driven by Heartbeat. |
 | [Mount](libraries/Mount) | Mount builds instances out of props, where any property can be a stream. |
 | [Observable](libraries/Observable) | Observable follows a set of things that come and go, and hands out a Brio for each while it is there. |
 | [Observe](libraries/Observe) | Observe hands out a Brio for every player, character, instance, tag or value, now and later. |
+| [Person](libraries/Person) | Person takes a player as a Player, a User or a UserId, and tells who it is. |
+| [Portal](libraries/Portal) | Portal sends data from the server to clients and keeps it up to date, with keys only some players see. |
 | [Ratelimit](libraries/Ratelimit) | Ratelimit limits how many times something can happen per key within an interval. |
 | [Region](libraries/Region) | Region is a box that reports what enters and leaves it, every frame, without physics queries. |
 | [Retryer](libraries/Retryer) | Retryer calls a function again until it stops erroring, with different waits. |
 | [Schema](libraries/Schema) | Schema describes the shape of a value once, to check it, repair it, and turn it into bytes with Lync. |
 | [Signal](libraries/Signal) | Signal is a yield-safe signal whose handlers run on a recycled thread. |
 | [Stream](libraries/Stream) | Stream follows values over time and builds reactive code out of them. |
+| [Table](libraries/Table) | Table has Array, Dictionary and Set objects, and functions that copy, compare, reconcile, sort and print plain tables. |
 | [Thread](libraries/Thread) | Thread runs callbacks on a recycled thread instead of creating a new one per call. |
-| [Timer](libraries/Timer) | Timer is a stopwatch or countdown with a speed, updated every frame. |
+| [Tome](libraries/Tome) | Tome saves data in a DataStore the way git saves code, with commits, undo, transactions and a session lock. |
 | [Void](libraries/Void) | Void keeps track of things to clean up, and cleans them all at once. |
 | [Weight](libraries/Weight) | Weight picks random keys from a table of weights, with an optional luck factor. |
 

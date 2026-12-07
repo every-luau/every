@@ -38,12 +38,7 @@ export type Brio<T> = {
 const Brio = {}
 Brio.__index = Brio
 
--- the values of a brio are packed, so nil values in the middle are kept. a
--- dead brio has none
-type Internal = {
-	_values: { n: number, [number]: any }?,
-	_void: Void?,
-}
+type Internal = { _values: { n: number, [number]: any }?, _void: Void? }
 
 const function alive_values(self: Internal, method: string): { n: number, [number]: any }
 	const values = self._values
@@ -123,6 +118,7 @@ function Brio.to_void<T>(self: Brio<T>): Void
 		void = Void.new()
 		internal._void = void
 	end
+
 	return void
 end
 
@@ -172,6 +168,7 @@ function Brio.destroy<T>(self: Brio<T>)
 
 	internal._values = nil
 	const void = internal._void
+
 	if void then
 		internal._void = nil
 		void:clean()

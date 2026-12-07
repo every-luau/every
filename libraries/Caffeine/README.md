@@ -2,9 +2,9 @@
 
 Caffeine keeps unanchored parts from falling asleep in Roblox physics
 
-Roblox stops simulating a part once it moves slower than its sleep thresholds, so a door pushed slowly by a constraint or a bowling pin waiting for a ball can freeze in place. `Caffeine.wake` gives a part, a model or a list of parts one small shake to wake them. calling the module shakes them before every physics step, so they never fall asleep, until the returned [Connection](https://every-luau.github.io/docs/connection) is disconnected
+Roblox stops simulating a part once it moves slower than its sleep thresholds, so a door pushed slowly by a constraint or a bowling pin waiting for a ball can freeze in place. `Caffeine.wake` gives a part, a model or a list of parts one small shake to wake them. calling the module shakes them before every physics step, so they never fall asleep, until the returned [Connection](https://every-luau.github.io/connection) is disconnected
 
-**[Documentation](https://every-luau.github.io/docs/caffeine)**
+**[Documentation](https://every-luau.github.io/caffeine)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Caffeine = { name = "every/caffeine", version = "^0.0.1" }
 embr install
 ```
 
-installs [Connection](https://every-luau.github.io/docs/connection) and [Observe](https://every-luau.github.io/docs/observe) with it
+installs [Connection](https://every-luau.github.io/connection) and [Observe](https://every-luau.github.io/observe) with it
 
 ## Usage
 

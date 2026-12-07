@@ -26,18 +26,22 @@
 -- a ColorSequence from `{ time, r, g, b }` rows, the channels from 0 to 255
 const function colors(rows: { { number } }): ColorSequence
 	const keypoints: { ColorSequenceKeypoint } = table.create(#rows) :: { ColorSequenceKeypoint }
+
 	for index, row in rows do
 		keypoints[index] = ColorSequenceKeypoint.new(row[1], Color3.fromRGB(row[2], row[3], row[4]))
 	end
+
 	return ColorSequence.new(keypoints)
 end
 
 -- a NumberSequence from `{ time, value }` rows
 const function numbers(rows: { { number } }): NumberSequence
 	const keypoints: { NumberSequenceKeypoint } = table.create(#rows) :: { NumberSequenceKeypoint }
+
 	for index, row in rows do
 		keypoints[index] = NumberSequenceKeypoint.new(row[1], row[2])
 	end
+
 	return NumberSequence.new(keypoints)
 end
 
@@ -173,10 +177,7 @@ return table.freeze({
 		{ 1, 255, 94, 77 },
 	}),
 	Zebra = colors({ { 0, 255, 255, 255 }, { 0.497, 255, 255, 255 }, { 0.503, 0, 0, 0 }, { 1, 0, 0, 0 } }),
-
 	Hollow = HOLLOW,
-	-- shows a third of the outline, for GreenOutline
 	Arc = numbers({ { 0, 0 }, { 0.7, 1 }, { 1, 1 } }),
-	-- a short bright band, for Wave
 	Band = numbers({ { 0, 0 }, { 0.25, 1 }, { 0.75, 1 }, { 1, 0 } }),
 })

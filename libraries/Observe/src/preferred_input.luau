@@ -7,6 +7,7 @@ const property = require("./property")
 --[=[
 	@within Observe
 	@function preferred_input
+	@client
 	@return Observable<Enum.PreferredInput>
 
 	[Observe.property] for `UserInputService.PreferredInput`, the input the

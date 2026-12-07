@@ -33,9 +33,13 @@ const UNSET = table.freeze({})
 ]=]
 function methods.map<T>(self: Stream<T>, transform: (value: T) -> any): any
 	return new(function(emit, void: Void)
-		run(self, function(value: T)
-			emit(transform(value))
-		end, void)
+		run(
+			self,
+			function(value: T)
+				emit(transform(value))
+			end,
+			void
+		)
 	end)
 end
 
@@ -49,11 +53,15 @@ end
 ]=]
 function methods.filter<T>(self: Stream<T>, predicate: (value: T) -> boolean): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		run(self, function(value: T)
-			if predicate(value) then
-				emit(value)
-			end
-		end, void)
+		run(
+			self,
+			function(value: T)
+				if predicate(value) then
+					emit(value)
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -68,10 +76,14 @@ end
 ]=]
 function methods.tap<T>(self: Stream<T>, callback: (value: T) -> ()): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		run(self, function(value: T)
-			callback(value)
-			emit(value)
-		end, void)
+		run(
+			self,
+			function(value: T)
+				callback(value)
+				emit(value)
+			end,
+			void
+		)
 	end)
 end
 
@@ -95,13 +107,17 @@ end
 function methods.changed<T>(self: Stream<T>, equals: ((last: T, new: T) -> boolean)?): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
 		local last: any = UNSET
-		run(self, function(value: T)
-			if last ~= UNSET and (if equals then equals(last, value) else last == value) then
-				return
-			end
-			last = value
-			emit(value)
-		end, void)
+		run(
+			self,
+			function(value: T)
+				if last ~= UNSET and (if equals then equals(last, value) else last == value) then
+					return
+				end
+				last = value
+				emit(value)
+			end,
+			void
+		)
 	end)
 end
 
@@ -124,12 +140,17 @@ end
 ]=]
 function methods.switch<T>(self: Stream<T>, project: (value: T) -> any): any
 	return new(function(emit, void: Void)
-		void:add(core.tidy(self, function(value: T, value_void: Void)
-			const inner = project(value)
-			if inner then
-				run(inner, emit, value_void)
-			end
-		end))
+		void:add(
+			core.tidy(
+				self,
+				function(value: T, value_void: Void)
+					const inner = project(value)
+					if inner then
+						run(inner, emit, value_void)
+					end
+				end
+			)
+		)
 	end)
 end
 
@@ -147,9 +168,13 @@ end
 ]=]
 function methods.default<T>(self: Stream<T>, fallback: T): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		run(self, function(value: T?)
-			emit(if value == nil then fallback else value :: T)
-		end, void)
+		run(
+			self,
+			function(value: T?)
+				emit(if value == nil then fallback else value :: T)
+			end,
+			void
+		)
 	end)
 end
 
@@ -163,11 +188,15 @@ end
 ]=]
 function methods.skip_nil<T>(self: Stream<T>): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		run(self, function(value: T)
-			if value ~= nil then
-				emit(value :: T)
-			end
-		end, void)
+		run(
+			self,
+			function(value: T)
+				if value ~= nil then
+					emit(value :: T)
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -190,13 +219,18 @@ function methods.take<T>(self: Stream<T>, count: number): Stream<T>
 			return
 		end
 		local remaining = count
-		void:add(until_finished(self, function(finish, value: T)
-			remaining -= 1
-			emit(value)
-			if remaining <= 0 then
-				finish()
-			end
-		end))
+		void:add(
+			until_finished(
+				self,
+				function(finish, value: T)
+					remaining -= 1
+					emit(value)
+					if remaining <= 0 then
+						finish()
+					end
+				end
+			)
+		)
 	end)
 end
 
@@ -210,15 +244,21 @@ end
 ]=]
 function methods.skip<T>(self: Stream<T>, count: number): Stream<T>
 	assert(count >= 0, `[Stream:skip] needs a count of 0 or more, got {count}`)
+
 	return new(function(emit: (T) -> (), void: Void)
 		local remaining = count
-		run(self, function(value: T)
-			if remaining > 0 then
-				remaining -= 1
-			else
-				emit(value)
-			end
-		end, void)
+
+		run(
+			self,
+			function(value: T)
+				if remaining > 0 then
+					remaining -= 1
+				else
+					emit(value)
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -233,13 +273,18 @@ end
 ]=]
 function methods.take_while<T>(self: Stream<T>, predicate: (value: T) -> boolean): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		void:add(until_finished(self, function(finish, value: T)
-			if predicate(value) then
-				emit(value)
-			else
-				finish()
-			end
-		end))
+		void:add(
+			until_finished(
+				self,
+				function(finish, value: T)
+					if predicate(value) then
+						emit(value)
+					else
+						finish()
+					end
+				end
+			)
+		)
 	end)
 end
 
@@ -255,13 +300,19 @@ end
 function methods.skip_while<T>(self: Stream<T>, predicate: (value: T) -> boolean): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
 		local skipping = true
-		run(self, function(value: T)
-			if skipping and predicate(value) then
-				return
-			end
-			skipping = false
-			emit(value)
-		end, void)
+
+		run(
+			self,
+			function(value: T)
+				if skipping and predicate(value) then
+					return
+				end
+
+				skipping = false
+				emit(value)
+			end,
+			void
+		)
 	end)
 end
 
@@ -284,10 +335,15 @@ end
 function methods.scan<T>(self: Stream<T>, reducer: (accumulator: any, value: T) -> any, seed: any): any
 	return new(function(emit, void: Void)
 		local accumulator = seed
-		run(self, function(value: T)
-			accumulator = reducer(accumulator, value)
-			emit(accumulator)
-		end, void)
+
+		run(
+			self,
+			function(value: T)
+				accumulator = reducer(accumulator, value)
+				emit(accumulator)
+			end,
+			void
+		)
 	end)
 end
 
@@ -350,14 +406,24 @@ end
 function methods.with<T>(self: Stream<T>, other: any, combine: (value: T, other: any) -> any): any
 	return new(function(emit, void: Void)
 		local latest: any = UNSET
-		run(other, function(value: any)
-			latest = value
-		end, void)
-		run(self, function(value: T)
-			if latest ~= UNSET then
-				emit(combine(value, latest))
-			end
-		end, void)
+
+		run(
+			other,
+			function(value: any)
+				latest = value
+			end,
+			void
+		)
+
+		run(
+			self,
+			function(value: T)
+				if latest ~= UNSET then
+					emit(combine(value, latest))
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -376,9 +442,13 @@ end
 ]=]
 function methods.after<T>(self: Stream<T>, seconds: number): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		const thread = task.delay(seconds, function()
-			run(self, emit, void)
-		end)
+		const thread = task.delay(
+			seconds,
+			function()
+				run(self, emit, void)
+			end
+		)
+
 		void:add(function()
 			if coroutine.status(thread) ~= "dead" then
 				task.cancel(thread)
@@ -404,15 +474,24 @@ function methods.debounce<T>(self: Stream<T>, seconds: number): Stream<T>
 	assert(seconds >= 0, `[Stream:debounce] needs 0 seconds or more, got {seconds}`)
 	return new(function(emit: (T) -> (), void: Void)
 		local waiting: thread? = nil
-		run(self, function(value: T)
-			if waiting then
-				task.cancel(waiting)
-			end
-			waiting = task.delay(seconds, function()
-				waiting = nil
-				emit(value)
-			end)
-		end, void)
+
+		run(
+			self,
+			function(value: T)
+				if waiting then
+					task.cancel(waiting)
+				end
+
+				waiting = task.delay(
+					seconds,
+					function()
+						waiting = nil
+						emit(value)
+					end
+				)
+			end,
+			void
+		)
 
 		void:add(function()
 			if waiting then
@@ -434,15 +513,22 @@ end
 ]=]
 function methods.throttle<T>(self: Stream<T>, seconds: number): Stream<T>
 	assert(seconds >= 0, `[Stream:throttle] needs 0 seconds or more, got {seconds}`)
+
 	return new(function(emit: (T) -> (), void: Void)
 		local last = -math.huge
-		run(self, function(value: T)
-			const now = os.clock()
-			if now - last >= seconds then
-				last = now
-				emit(value)
-			end
-		end, void)
+
+		run(
+			self,
+			function(value: T)
+				const now = os.clock()
+
+				if now - last >= seconds then
+					last = now
+					emit(value)
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -459,14 +545,20 @@ function methods.buffer<T>(self: Stream<T>, count: number): any
 	assert(count >= 1, `[Stream:buffer] needs a count of 1 or more, got {count}`)
 	return new(function(emit, void: Void)
 		local batch: { T } = {}
-		const source = subscribe(self, function(value: T)
-			table.insert(batch, value)
-			if #batch >= count then
-				const full = batch
-				batch = {}
-				emit(full)
+
+		const source = subscribe(
+			self,
+			function(value: T)
+				table.insert(batch, value)
+
+				if #batch >= count then
+					const full = batch
+					batch = {}
+
+					emit(full)
+				end
 			end
-		end)
+		)
 
 		void:add(function()
 			source:clean()
@@ -504,17 +596,21 @@ function methods.buffer_time<T>(self: Stream<T>, seconds: number): any
 			end
 		end
 
-		const source = subscribe(self, function(value: T)
-			table.insert(batch, value)
-			if waiting == nil then
-				waiting = task.delay(seconds, flush)
+		const source = subscribe(
+			self,
+			function(value: T)
+				table.insert(batch, value)
+				if waiting == nil then
+					waiting = task.delay(seconds, flush)
+				end
 			end
-		end)
+		)
 
 		void:add(function()
 			if waiting then
 				task.cancel(waiting)
 			end
+
 			source:clean()
 			flush()
 		end)
@@ -537,15 +633,23 @@ end
 ]=]
 function methods.catch<T>(self: Stream<T>, label: string): Stream<T>
 	return new(function(emit: (T) -> (), void: Void)
-		run(self, function(value: T)
-			local message = ""
-			const ok = xpcall(emit, function(problem: any)
-				message = debug.traceback(tostring(problem), 2)
-			end, value)
-			if not ok then
-				warn(`[Stream:catch '{label}'] {message}`)
-			end
-		end, void)
+		run(
+			self,
+			function(value: T)
+				local message = ""
+				const ok = xpcall(
+					emit,
+					function(problem: any)
+						message = debug.traceback(tostring(problem), 2)
+					end,
+					value
+				)
+				if not ok then
+					warn(`[Stream:catch '{label}'] {message}`)
+				end
+			end,
+			void
+		)
 	end)
 end
 

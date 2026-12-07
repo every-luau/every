@@ -53,7 +53,7 @@ if RunService:IsServer() then
 	end)
 else
 	-- Each client only sees its own, and it runs smoothly without the server sending anything.
-	local timer = Clock.get("Run"):await()
+	local timer = Clock.client("Run"):await()
 
 	timer:observe(function(time)
 		print(string.format("%.2f", time))

@@ -4,7 +4,7 @@ Thread runs callbacks on a recycled thread instead of creating a new one per cal
 
 use it like `task.spawn`, by calling the module or `Thread.spawn`. idle threads are reused, and a new one is only created when every idle thread is busy with a callback that yielded
 
-**[Documentation](https://every-luau.github.io/docs/thread)**
+**[Documentation](https://every-luau.github.io/thread)**
 
 ## Installation
 

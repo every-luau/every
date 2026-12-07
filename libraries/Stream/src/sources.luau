@@ -13,7 +13,6 @@ const new = core.new
 const run = core.run
 const until_finished = core.until_finished
 
--- a value a stream can't emit, for "nothing yet"
 const UNSET = table.freeze({})
 
 --[=[
@@ -45,13 +44,15 @@ end
 	a stream that never emits
 ]=]
 const function never<T>(): Stream<T>
-	return new(function(_emit: (T) -> ()) end)
+	return new(function(_emit: (T) -> ())
+	end)
 end
 
 const function connect_signal(signal: any, listener: (...any) -> ()): any
 	if typeof(signal) == "RBXScriptSignal" then
 		return signal:Connect(listener)
 	end
+
 	const method: any = signal.Connect or signal.connect
 	return method(signal, listener)
 end
@@ -75,22 +76,24 @@ end
 const function signal<T>(signal: SignalLike, transform: ((...any) -> T)?): Stream<T>
 	const source: any = signal
 	assert(
-		typeof(source) == "RBXScriptSignal" or (type(source) == "table" and ((source :: any).Connect or (source :: any).connect) ~= nil),
+		typeof(source) == "RBXScriptSignal"
+			or (type(source) == "table" and ((source :: any).Connect or (source :: any).connect) ~= nil),
 		`[Stream.signal] needs a signal, got a {typeof(source)}`
 	)
 
 	const convert = transform
 	return new(function(emit: (T) -> (), void: Void)
-		void:add(connect_signal(
-			source,
-			if convert
-				then function(...)
-					emit((convert :: (...any) -> T)(...))
-				end
-				else function(first)
-					emit(first)
-				end
-		))
+		void:add(
+			connect_signal(
+				source,
+				if convert then function(...)
+						emit((convert :: (...any) -> T)(...))
+					end
+					else function(first)
+						emit(first)
+					end
+			)
+		)
 	end)
 end
 
@@ -118,9 +121,11 @@ const function property(instance: Instance, name: string): Stream<any>
 	const target = instance :: any
 	return new(function(emit: (any) -> (), void: Void)
 		emit(target[name])
-		void:add((changed :: RBXScriptSignal):Connect(function()
-			emit(target[name])
-		end))
+		void:add(
+			(changed :: RBXScriptSignal):Connect(function()
+				emit(target[name])
+			end)
+		)
 	end)
 end
 
@@ -137,9 +142,11 @@ end
 const function attribute(instance: Instance, name: string): Stream<any>
 	return new(function(emit: (any) -> (), void: Void)
 		emit(instance:GetAttribute(name))
-		void:add(instance:GetAttributeChangedSignal(name):Connect(function()
-			emit(instance:GetAttribute(name))
-		end))
+		void:add(
+			instance:GetAttributeChangedSignal(name):Connect(function()
+				emit(instance:GetAttribute(name))
+			end)
+		)
 	end)
 end
 
@@ -157,10 +164,8 @@ const function from(source: any): Stream<any>
 		return source
 	elseif typeof(source) == "Instance" and (source :: Instance):IsA("ValueBase") then
 		return property(source, "Value")
-	elseif
-		typeof(source) == "RBXScriptSignal"
-		or (type(source) == "table" and getmetatable(source) ~= nil and (source.Connect or source.connect) ~= nil)
-	then
+	elseif typeof(source) == "RBXScriptSignal"
+		or (type(source) == "table" and getmetatable(source) ~= nil and (source.Connect or source.connect) ~= nil) then
 		return signal(source)
 	end
 	return of(source)
@@ -203,10 +208,15 @@ end
 const function race<T>(...: Stream<T>): Stream<T>
 	const merged = merge(...)
 	return new(function(emit: (T) -> (), void: Void)
-		void:add(until_finished(merged, function(finish, value: T)
-			finish()
-			emit(value)
-		end))
+		void:add(
+			until_finished(
+				merged,
+				function(finish, value: T)
+					finish()
+					emit(value)
+				end
+			)
+		)
 	end)
 end
 
@@ -247,15 +257,21 @@ const function combine(...: any): Stream<any>
 		const values = table.create(count, UNSET)
 		local pending = count
 		for index, stream in streams do
-			run(stream, function(value: any)
-				if values[index] == UNSET then
-					pending -= 1
-				end
-				values[index] = value
-				if pending == 0 then
-					emit(combiner(table.unpack(values, 1, count)))
-				end
-			end, void)
+			run(
+				stream,
+				function(value: any)
+					if values[index] == UNSET then
+						pending -= 1
+					end
+
+					values[index] = value
+
+					if pending == 0 then
+						emit(combiner(table.unpack(values, 1, count)))
+					end
+				end,
+				void
+			)
 		end
 	end)
 end
@@ -285,21 +301,28 @@ const function combine_table<K>(streams: { [K]: Stream<any> }, borrow: boolean?)
 	return new(function(emit: ({ [K]: any }) -> (), void: Void)
 		const values: { [K]: any } = {}
 		local pending = 0
+
 		for key in streams do
 			values[key] = UNSET
 			pending += 1
 		end
 
 		for key, stream in streams do
-			run(stream, function(value: any)
-				if values[key] == UNSET then
-					pending -= 1
-				end
-				values[key] = value
-				if pending == 0 then
-					emit(if borrow then values else table.clone(values))
-				end
-			end, void)
+			run(
+				stream,
+				function(value: any)
+					if values[key] == UNSET then
+						pending -= 1
+					end
+
+					values[key] = value
+
+					if pending == 0 then
+						emit(if borrow then values else table.clone(values))
+					end
+				end,
+				void
+			)
 		end
 	end)
 end

@@ -57,9 +57,7 @@ export type Attributes = {
 export type BetterScale = setmetatable<{
 	_ui_scale: UIScale,
 	_tracking: Void.Void | false,
-	-- the AbsoluteSize connection of the gui, while tracking
 	_resized: RBXScriptConnection | false,
-	-- the last DisplayRatios string and what it decoded to
 	_display_ratios: { source: string, ratios: { [string]: number } } | false,
 	get_attributes: (self: BetterScale) -> Attributes,
 	get_container: (self: BetterScale) -> LayerCollector?,
@@ -71,7 +69,6 @@ export type BetterScale = setmetatable<{
 	destroy: (self: BetterScale) -> (),
 }, { __index: BetterScale }>
 
--- `value` if it is of the Roblox type `type_name`, `default` otherwise
 const function typed<T>(value: any, type_name: string, default: T): T
 	return if typeof(value) == type_name then value else default
 end
@@ -128,7 +125,6 @@ function BetterScale.is(obj: any): boolean
 	return type(obj) == "table" and getmetatable(obj) == BetterScale
 end
 
--- the number DisplayRatios gives the current display size, 1 without one
 const function display_ratio(self: BetterScale): number
 	const source = self._ui_scale:GetAttribute("DisplayRatios")
 	if type(source) ~= "string" then
@@ -162,8 +158,7 @@ function BetterScale.get_attributes(self: BetterScale): Attributes
 		Ratio = typed(ui_scale:GetAttribute("Ratio"), "number", DEFAULT_RATIO),
 		Range = typed(ui_scale:GetAttribute("Range"), "NumberRange", DEFAULT_RANGE),
 		Resolution = typed(ui_scale:GetAttribute("Resolution"), "Vector2", DEFAULT_RESOLUTION),
-		Direction = if typeof(direction) == "EnumItem" and direction.EnumType == Enum.AutomaticSize
-			then direction :: any
+		Direction = if typeof(direction) == "EnumItem" and direction.EnumType == Enum.AutomaticSize then direction :: any
 			else DEFAULT_DIRECTION,
 	}
 end
@@ -205,8 +200,7 @@ function BetterScale.get_scale(self: BetterScale): number?
 	const size = container.AbsoluteSize
 	const resolution = attributes.Resolution
 	const scale_x, scale_y = size.X / resolution.X, size.Y / resolution.Y
-	const fit = if direction == Enum.AutomaticSize.X
-		then scale_x
+	const fit = if direction == Enum.AutomaticSize.X then scale_x
 		elseif direction == Enum.AutomaticSize.Y then scale_y
 		else math.min(scale_x, scale_y)
 
@@ -226,8 +220,6 @@ function BetterScale.update(self: BetterScale)
 	end
 end
 
--- listens to the AbsoluteSize of the current gui, and stops listening to the
--- previous one
 const function follow_container(self: BetterScale)
 	const tracking = self._tracking
 	if not tracking then
@@ -242,9 +234,11 @@ const function follow_container(self: BetterScale)
 
 	const container = self:get_container()
 	if container then
-		self._resized = tracking:add(container:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			self:update()
-		end))
+		self._resized = tracking:add(
+			container:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				self:update()
+			end)
+		)
 	end
 end
 
@@ -273,15 +267,17 @@ function BetterScale.track(self: BetterScale): BetterScale
 	tracking:add(RunService.RenderStepped:Once(update))
 	tracking:add(ui_scale.AttributeChanged:Connect(update))
 	tracking:add(GuiService:GetPropertyChangedSignal("ViewportDisplaySize"):Connect(update))
-	tracking:add(ui_scale.AncestryChanged:Connect(function(_, parent)
-		if parent == nil then
-			self:untrack()
-			return
-		end
+	tracking:add(
+		ui_scale.AncestryChanged:Connect(function(_, parent)
+			if parent == nil then
+				self:untrack()
+				return
+			end
 
-		follow_container(self)
-		self:update()
-	end))
+			follow_container(self)
+			self:update()
+		end)
+	)
 	follow_container(self)
 
 	return self

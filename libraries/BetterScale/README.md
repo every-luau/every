@@ -4,7 +4,7 @@ BetterScale scales a UIScale with the size of its gui, configured with attribute
 
 give it a UIScale and it sets its `Scale` so a design made for one resolution fits the gui it is in, updating when the gui is resized or the attributes change
 
-**[Documentation](https://every-luau.github.io/docs/betterscale)**
+**[Documentation](https://every-luau.github.io/better-scale)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ BetterScale = { name = "every/betterscale", version = "^0.0.1" }
 embr install
 ```
 
-installs [Void](https://every-luau.github.io/docs/void) with it
+installs [Void](https://every-luau.github.io/void) with it
 
 ## Usage
 

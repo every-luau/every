@@ -5,7 +5,7 @@
 
 	start a clock, set its speed or count down with a negative one, and call
 	back at a time with [Clock:at]. on the server, [Clock:replicate] sends it to
-	clients, who get their own copy with [Clock.get] that moves on its own.
+	clients, who get their own copy with [Clock.client] that moves on its own.
 	[Clock.synced_time] and [Clock.timestamp] give a time that is the same on
 	every server, to save in data
 
@@ -16,7 +16,7 @@
 	local round = Clock.new():set_time(120):set_speed(-1):start():replicate("Round")
 
 	-- client
-	local round = Clock.get("Round"):await()
+	local round = Clock.client("Round"):await()
 	round:observe(function(time)
 		print(math.ceil(time))
 	end)
@@ -43,8 +43,6 @@ export type Connection = Connection.Connection
 export type Future<T...> = Future.Future<T...>
 export type Signal<T...> = Signal.Signal<T...>
 
--- one record a replicated clock, split by `key` so each clock has its own
--- audience. a change only sends the fields that moved
 const Net = Lync.define(
 	"Clock",
 	{
@@ -82,6 +80,7 @@ export type Clock = setmetatable<{
 	is_replicated_to: (self: Clock, player: Player) -> boolean,
 	unreplicate: (self: Clock) -> Clock,
 	get_time: (self: Clock) -> number,
+	format: (self: Clock, milliseconds: boolean?) -> string,
 	set_time: (self: Clock, time: number) -> Clock,
 	get_speed: (self: Clock) -> number,
 	set_speed: (self: Clock, speed: number) -> Clock,
@@ -98,13 +97,9 @@ export type Clock = setmetatable<{
 const Clock = {}
 Clock.__index = Clock
 
--- on the server, the clocks replicated under each name. a name holds several
--- when each goes to other players
 const replicated: { [string]: { Clock } } = {}
--- on a client, the copies the server sent, by name and by record id
 const copies: { [string]: Clock } = {}
 const copies_by_id: { [number]: Clock } = {}
--- on a client, the futures from `Clock.get` waiting for a clock under each name
 const waiting: { [string]: { (Clock) -> () } } = {}
 
 local next_id = 1
@@ -140,8 +135,6 @@ const function state(self: Clock): { [string]: any }
 	return { time = self._time, at = self._at, speed = self._speed, playing = self._playing }
 end
 
--- moves the time to now before the speed or the playing state changes, so the
--- time already passed is kept
 const function settle(self: Clock)
 	if self._readonly then
 		error("this clock is read from the server, only the server can change it", 3)
@@ -160,7 +153,6 @@ const function publish(self: Clock)
 	self.changed:fire()
 end
 
--- whether `player` gets the clock, where no player means every player
 const function sees(self: Clock, player: Player?): boolean
 	const players = self._players
 	if players == nil then
@@ -173,8 +165,6 @@ const function list_of(players: Player | { Player }): { Player }
 	return if typeof(players) == "Instance" then { players :: Player } else players :: { Player }
 end
 
--- the clock already replicated as `name` that one of `players` gets, where no
--- players means every player
 const function taken(name: string, players: { [Player]: true }?, except: Clock?): Clock?
 	for _, other in replicated[name] or {} do
 		if other == except then
@@ -192,7 +182,6 @@ const function taken(name: string, players: { [Player]: true }?, except: Clock?)
 	return nil
 end
 
--- on a client, resolves the futures waiting for the copy under its name
 const function resolve(copy: Clock, name: string)
 	const list = waiting[name]
 	if not list then
@@ -211,8 +200,6 @@ const function client_only(said: string, name: string)
 	end
 end
 
--- the server sends the Clock namespace every frame once a clock is replicated,
--- which is also when a player who joined gets the clocks they can see
 const function ensure_flushing()
 	if flushing then
 		return
@@ -223,7 +210,6 @@ const function ensure_flushing()
 	end)
 end
 
--- a client follows the records the server sends, as read only copies
 const function apply(copy: Clock, record: any)
 	copy._time = record.time
 	copy._at = record.at
@@ -309,11 +295,11 @@ end
 
 --[=[
 	@within Clock
-	@function get
+	@function client
 	@param name string
 	@return Future<Clock>
 	@client
-	@error "Clock.get is for clients, the server keeps the clock it replicated" -- called on the server
+	@error "Clock.client is for clients, the server keeps the clock it replicated" -- called on the server
 
 	returns a `Future` of the copy of the clock the server replicated as `name`
 	to this client, resolved once it arrives, or right away if it already has.
@@ -322,19 +308,19 @@ end
 
 	```lua
 	-- yields until the clock is there
-	local round = Clock.get("Round"):await()
+	local round = Clock.client("Round"):await()
 
 	-- or without yielding
-	Clock.get("Round"):after(function(round)
+	Clock.client("Round"):after(function(round)
 		print(round:get_time())
 	end)
 
 	-- errors if the server takes more than 10 seconds
-	local round = Clock.get("Round"):timeout(10):await()
+	local round = Clock.client("Round"):timeout(10):await()
 	```
 ]=]
-function Clock.get(name: string): Future<Clock>
-	client_only("Clock.get", name)
+function Clock.client(name: string): Future<Clock>
+	client_only("Clock.client", name)
 
 	const found = copies[name]
 	if found then
@@ -508,8 +494,6 @@ function Clock.every(length: number, callback: (period: number) -> (), offset: n
 	end)
 
 	const function schedule(period: number)
-		-- the period to wait for is known up front, so a delay that wakes up a
-		-- little early still reports the right one
 		const start = period * length + shift
 		thread = task.delay(
 			math.max(start - now(), 0),
@@ -523,6 +507,42 @@ function Clock.every(length: number, callback: (period: number) -> (), offset: n
 
 	schedule(math.floor((now() - shift) / length) + 1)
 	return connection
+end
+
+--[=[
+	@within Clock
+	@function format_seconds
+	@param seconds number
+	@param milliseconds boolean?
+	@return string
+
+	formats `seconds` as `ss`, `mm:ss` or `hh:mm:ss`, with `.mmm` milliseconds
+	after it when `milliseconds` is true. negative durations start with `-`
+
+	```lua
+	print(Clock.format_seconds(65)) --> 01:05
+	print(Clock.format_seconds(65.5, true)) --> 01:05.500
+	```
+]=]
+function Clock.format_seconds(seconds: number, milliseconds: boolean?): string
+	const sign = if seconds < 0 then "-" else ""
+	local rest = math.abs(seconds)
+
+	const hours = math.floor(rest / 3600)
+	rest -= hours * 3600
+	const minutes = math.floor(rest / 60)
+	rest -= minutes * 60
+	const whole = math.floor(rest)
+
+	local text = if hours > 0 then string.format("%02d:%02d:%02d", hours, minutes, whole)
+		elseif minutes > 0 then string.format("%02d:%02d", minutes, whole)
+		else string.format("%02d", whole)
+
+	if milliseconds then
+		text ..= string.format(".%03d", math.floor((rest - whole) * 1000 + 0.5))
+	end
+
+	return sign .. text
 end
 
 --[=[
@@ -561,7 +581,7 @@ end
 
 	gives the clock a name and sends it through Lync to `players`, or to every
 	player, now and later, when no `players` are given. they get their own copy
-	with [Clock.get], at the same time, and the copy moves on its own
+	with [Clock.client], at the same time, and the copy moves on its own
 
 	```lua
 	-- for everyone
@@ -590,7 +610,7 @@ end
 ]=]
 function Clock.replicate(self: Clock, name: string, players: (Player | { Player })?): Clock
 	if not RunService:IsServer() then
-		error(`only the server can replicate a clock, get "{name}" with Clock.get`, 2)
+		error(`only the server can replicate a clock, get "{name}" with Clock.client`, 2)
 	elseif self._name then
 		error(`this clock is already replicated as "{self._name}"`, 2)
 	end
@@ -661,6 +681,7 @@ function Clock.add_players(self: Clock, players: Player | { Player }): Clock
 	for _, player in list_of(players) do
 		added[player] = true
 	end
+
 	if taken(name, added, self) then
 		error(`one of these players already gets a clock replicated as "{name}"`, 2)
 	end
@@ -767,6 +788,24 @@ end
 
 --[=[
 	@within Clock
+	@method format
+	@param milliseconds boolean?
+	@return string
+
+	formats the time with [Clock.format_seconds]
+
+	```lua
+	round:observe(function()
+		label.Text = round:format()
+	end)
+	```
+]=]
+function Clock.format(self: Clock, milliseconds: boolean?): string
+	return Clock.format_seconds(self:get_time(), milliseconds)
+end
+
+--[=[
+	@within Clock
 	@method set_time
 	@param time number
 	@return Clock
@@ -858,6 +897,7 @@ function Clock.stop(self: Clock): Clock
 
 	settle(self)
 	self._playing = false
+
 	publish(self)
 	return self
 end
@@ -873,9 +913,12 @@ end
 ]=]
 function Clock.reset(self: Clock): Clock
 	settle(self)
+
 	self._playing = false
 	self._time = 0
+
 	publish(self)
+
 	return self
 end
 
@@ -937,7 +980,9 @@ function Clock.at(self: Clock, time: number, callback: () -> ()): Connection
 
 	void:add(cancel)
 	void:add(self.changed:connect(schedule))
+
 	self._void:add(connection)
+
 	void:add(function()
 		self._void:remove(connection)
 	end)
@@ -980,6 +1025,7 @@ function Clock.observe(self: Clock, callback: (time: number) -> ()): Connection
 
 	void:add(self.changed:connect(update))
 	self._void:add(connection)
+
 	void:add(function()
 		self._void:remove(connection)
 	end)
@@ -999,7 +1045,7 @@ end
 	setting it, since the clock sets it again on the next frame
 
 	```lua
-	local round = Clock.get("Round"):await()
+	local round = Clock.client("Round"):await()
 
 	-- notifies once a second rather than every frame
 	local seconds = round:atom():map(function(time)
@@ -1040,6 +1086,7 @@ function Clock.destroy(self: Clock)
 		if name and copies[name] == self then
 			copies[name] = nil
 		end
+
 		if id and copies_by_id[id] == self then
 			copies_by_id[id] = nil
 		end
@@ -1086,7 +1133,7 @@ end
 return table.freeze({
 	new = Clock.new,
 	find = Clock.find,
-	get = Clock.get,
+	client = Clock.client,
 	synced_time = Clock.synced_time,
 	timestamp = Clock.timestamp,
 	since = Clock.since,
@@ -1094,6 +1141,7 @@ return table.freeze({
 	period = Clock.period,
 	next = Clock.next,
 	every = Clock.every,
+	format_seconds = Clock.format_seconds,
 	is = Clock.is,
 	MINUTE = 60,
 	HOUR = 3600,

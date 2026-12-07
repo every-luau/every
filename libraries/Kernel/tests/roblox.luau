@@ -58,15 +58,6 @@ function Player:IsA(class_name)
 	return class_name == "Player" or class_name == "Instance"
 end
 
-function Player:GetRankInGroupAsync(group)
-	local calls = self._group_calls
-	calls[group] = (calls[group] or 0) + 1
-	if self._groups_fail then
-		error("HTTP 500")
-	end
-	return self._groups[group] or 0
-end
-
 local function new_player(user_id, options)
 	options = options or {}
 	return setmetatable({
@@ -100,8 +91,25 @@ MarketplaceService.UserOwnsGamePassAsync = function(_, user_id, pass)
 	return player ~= nil and table.find(player._passes, pass) ~= nil
 end
 
+local GroupService = {}
+
+function GroupService:GetRolesInGroupAsync(user_id, group)
+	local player = players_by_id[user_id]
+	local calls = player._group_calls
+	calls[group] = (calls[group] or 0) + 1
+	if player._groups_fail then
+		error("HTTP 500")
+	end
+	local rank = player._groups[group]
+	if not rank then
+		return { IsMember = false, Roles = {} }
+	end
+	return { IsMember = true, Roles = { { Name = "Member", Rank = rank } } }
+end
+
 local services = {
 	Players = Players,
+	GroupService = GroupService,
 	MarketplaceService = MarketplaceService,
 	RunService = {
 		IsServer = function()

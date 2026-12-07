@@ -2,9 +2,9 @@
 
 Brio holds a value while it is alive, and cleans what was made for it once it dies
 
-`brio:get_value()` reads the value, and `brio:to_void()` gives a [Void](https://every-luau.github.io/docs/void) cleaned when the brio dies. the Void is only made the first time it is asked for, so a brio nobody adds anything to costs almost nothing. [Observable](https://every-luau.github.io/docs/observable) and [Observe](https://every-luau.github.io/docs/observe) hand out brios
+`brio:get_value()` reads the value, and `brio:to_void()` gives a [Void](https://every-luau.github.io/void) cleaned when the brio dies. the Void is only made the first time it is asked for, so a brio nobody adds anything to costs almost nothing. [Observable](https://every-luau.github.io/observable) and [Observe](https://every-luau.github.io/observe) hand out brios
 
-**[Documentation](https://every-luau.github.io/docs/brio)**
+**[Documentation](https://every-luau.github.io/brio)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Brio = { name = "every/brio", version = "^0.0.1" }
 embr install
 ```
 
-installs [Void](https://every-luau.github.io/docs/void) with it
+installs [Void](https://every-luau.github.io/void) with it
 
 ## Usage
 

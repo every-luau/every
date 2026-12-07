@@ -39,26 +39,15 @@
 ]=]
 export type Hook = (self: Lifecycle, ...any) -> ...any
 
-export type Lifecycle = {
-	_priority: number,
-	[string]: any,
-}
+export type Lifecycle = { _priority: number, [string]: any }
 
--- what isn't stored on the lifecycle itself, so it never clashes with a field
-type State = {
-	hooks: { [string]: Hook },
-	base: Lifecycle?,
-}
+type State = { hooks: { [string]: Hook }, base: Lifecycle? }
 
 const states: { [Lifecycle]: State } = setmetatable({}, { __mode = "k" }) :: any
-
--- the name of the hook `key` registers, if it is an `OnName` or `on_name` key
 const function registered_hook(key: string): string?
 	return string.match(key, "^On(%u.*)$") or string.match(key, "^on_(%l.*)$")
 end
 
--- every function registered as `name` in `lifecycle` and the lifecycles it
--- extends, the deepest base first
 const function collect(lifecycle: Lifecycle, name: string, into: { Hook })
 	const state = states[lifecycle]
 	if state.base then

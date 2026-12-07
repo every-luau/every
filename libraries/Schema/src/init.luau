@@ -43,11 +43,9 @@
 ]=]
 
 const Lync = require(script.Parent.Lync)
+const Table = require(script.Parent.Table)
 
--- the longest string, buffer, array or map a schema accepts when no maximum is given
 const DEFAULT_MAX = 1000
-
--- the rotation precision of a CFrame codec, in degrees
 const ROTATION_PRECISION = 0.01
 
 --[=[
@@ -61,7 +59,6 @@ const ROTATION_PRECISION = 0.01
 ]=]
 export type Schema<T> = {
 	read _T: T,
-
 	check: (self: Schema<T>, value: unknown) -> (boolean, string?),
 	assert: (self: Schema<T>, value: unknown) -> T,
 	reconcile: (self: Schema<T>, value: unknown) -> T,
@@ -105,13 +102,12 @@ export type Codec<T> = {
 ]=]
 export type Infer<S> = index<S, "_T">
 
--- the record a table of schemas describes, for `Schema.struct`
 type function Struct(fields: any): any
-	-- the type a schema holds in its `_T`, or nil when it is not a schema
 	local function value_of(schema: any): any
 		if schema == nil or not schema:is("table") then
 			return nil
 		end
+
 		return schema:readproperty(types.singleton("_T"))
 	end
 
@@ -125,10 +121,10 @@ type function Struct(fields: any): any
 		if value == nil then
 			error(`Schema.struct expects a schema for the field {key:value()}`)
 		end
+
 		record:setproperty(key, value)
 	end
 
-	-- a table of schemas built at run time, whose fields are not known
 	if fields:indexer() then
 		record:setindexer(types.string, types.unknown)
 	end
@@ -136,12 +132,12 @@ type function Struct(fields: any): any
 	return record
 end
 
--- the union a `{ [field] = { [name] = struct } }` table describes, for `Schema.tagged`
 type function Tagged(shape: any): any
 	local function value_of(schema: any): any
 		if schema == nil or not schema:is("table") then
 			return nil
 		end
+
 		return schema:readproperty(types.singleton("_T"))
 	end
 
@@ -156,9 +152,11 @@ type function Tagged(shape: any): any
 		if field ~= nil then
 			error("Schema.tagged expects one field, the one that names the variant")
 		end
+
 		field = key
 		variants = property.read or property.write
 	end
+
 	if field == nil or variants == nil or not variants:is("table") then
 		error(usage)
 	end
@@ -174,6 +172,7 @@ type function Tagged(shape: any): any
 		for key: any, part: any in value:properties() do
 			record:setproperty(key, part.read or part.write)
 		end
+
 		record:setproperty(field, name)
 		table.insert(options, record)
 	end
@@ -183,10 +182,10 @@ type function Tagged(shape: any): any
 	elseif #options == 1 then
 		return options[1]
 	end
+
 	return types.unionof(table.unpack(options))
 end
 
--- what a schema holds at run time, behind the `Schema<T>` the constructors return
 type Node = {
 	_kind: string,
 	_expect: string,
@@ -204,22 +203,8 @@ type Node = {
 const Schema = {}
 Schema.__index = Schema
 
--- the run time side of a schema
 const function node(schema: any): Node
 	return schema
-end
-
-const function deep_clone<T>(value: T): T
-	if type(value) ~= "table" then
-		return value :: any
-	end
-
-	const out = {}
-	for key, item in value :: any do
-		out[deep_clone(key)] = deep_clone(item)
-	end
-
-	return out :: any
 end
 
 const function show(value: any): string
@@ -229,6 +214,7 @@ const function show(value: any): string
 		if #value > 24 then
 			return `"{string.sub(value, 1, 24)}..."`
 		end
+
 		return `"{value}"`
 	elseif kind == "number" or kind == "boolean" or kind == "nil" then
 		return tostring(value)
@@ -237,7 +223,6 @@ const function show(value: any): string
 	return kind
 end
 
--- the path to `key` followed by `rest`, like `items[2].name`
 const function join(key: any, rest: string?): string
 	const part = if type(key) == "string" and string.match(key, "^[%a_][%w_]*$") then key else `[{show(key)}]`
 
@@ -259,16 +244,6 @@ const function bounds(min: number?, max: number?): string
 	return ""
 end
 
-const function count(value: { [any]: any }): number
-	local total = 0
-	for _ in value do
-		total += 1
-	end
-	return total
-end
-
--- builds a schema. `test` returns why a value does not fit and the path to the
--- part that failed, or nil when it fits
 const function make(
 	kind: string,
 	expect: string,
@@ -293,12 +268,12 @@ const function make(
 	return setmetatable(schema, Schema)
 end
 
--- a leaf test, which only checks `fits` and explains with `expect`
 const function leaf(expect: string, fits: (value: any) -> boolean): (value: any) -> (string?, string?)
 	return function(value)
 		if fits(value) then
 			return nil, nil
 		end
+
 		return `expected {expect}, got {show(value)}`, ""
 	end
 end
@@ -309,7 +284,6 @@ const function copy(self: Node): Node
 	return setmetatable(new, Schema) :: any
 end
 
--- why `value` does not fit `self`, and the path to the part that failed
 const function test(self: Node, value: any): (string?, string?)
 	const reason, path = self._test(value)
 	if reason then
@@ -335,19 +309,21 @@ const function explain(self: Node, value: any): string?
 	if reason == nil then
 		return nil
 	end
+
 	return if path == nil or path == "" then reason else `{path}: {reason}`
 end
 
 const function fallback_of(self: Node): any
 	if self._has_default then
-		return deep_clone(self._default)
+		return Table.copy(self._default, true)
 	end
+
 	return self._fallback()
 end
 
 const function reconcile(self: Node, value: any): any
 	if fits(self, value) then
-		return deep_clone(value)
+		return Table.copy(value, true)
 	end
 
 	const repair = self._repair
@@ -401,13 +377,22 @@ end
 	true or false. its default is false
 ]=]
 function Schema.boolean(): Schema<boolean>
-	return make("boolean", "a boolean", leaf("a boolean", function(value)
-		return type(value) == "boolean"
-	end), function()
-		return Lync.bool()
-	end, function()
-		return false
-	end)
+	return make(
+		"boolean",
+		"a boolean",
+		leaf(
+			"a boolean",
+			function(value)
+				return type(value) == "boolean"
+			end
+		),
+		function()
+			return Lync.bool()
+		end,
+		function()
+			return false
+		end
+	)
 end
 
 --[=[
@@ -424,20 +409,31 @@ end
 function Schema.int(min: number?, max: number?): Schema<number>
 	const expect = `an integer{bounds(min, max)}`
 
-	return make("int", expect, leaf(expect, function(value)
-		return is_integer(value) and not (min and value < min) and not (max and value > max)
-	end), function()
-		if min and max then
-			return Lync.int(min, max)
-		elseif min and min >= 0 then
-			return Lync.vlq()
+	return make(
+		"int",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return is_integer(value) and not (min and value < min) and not (max and value > max)
+			end
+		),
+		function()
+			if min and max then
+				return Lync.int(min, max)
+			elseif min and min >= 0 then
+				return Lync.vlq()
+			end
+
+			return Lync.vli()
+		end,
+		function()
+			return clamp(0, min, max)
+		end,
+		function(value)
+			return if type(value) == "number" and value == value then clamp(math.round(value), min, max) else value
 		end
-		return Lync.vli()
-	end, function()
-		return clamp(0, min, max)
-	end, function(value)
-		return if type(value) == "number" and value == value then clamp(math.round(value), min, max) else value
-	end)
+	)
 end
 
 --[=[
@@ -459,18 +455,32 @@ function Schema.number(min: number?, max: number?, step: number?): Schema<number
 
 	const expect = `a number{bounds(min, max)}`
 
-	return make("number", expect, leaf(expect, function(value)
-		return type(value) == "number" and value == value and not (min and value < min) and not (max and value > max)
-	end), function()
-		if step then
-			return Lync.quant(min :: number, max :: number, step)
+	return make(
+		"number",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return type(value) == "number"
+					and value == value
+					and not (min and value < min)
+					and not (max and value > max)
+			end
+		),
+		function()
+			if step then
+				return Lync.quant(min :: number, max :: number, step)
+			end
+
+			return Lync.f64()
+		end,
+		function()
+			return clamp(0, min, max)
+		end,
+		function(value)
+			return if type(value) == "number" and value == value then clamp(value, min, max) else value
 		end
-		return Lync.f64()
-	end, function()
-		return clamp(0, min, max)
-	end, function(value)
-		return if type(value) == "number" and value == value then clamp(value, min, max) else value
-	end)
+	)
 end
 
 --[=[
@@ -488,17 +498,26 @@ function Schema.string(min: number?, max: number?): Schema<string>
 	const low, high = min or 0, max or DEFAULT_MAX
 	const expect = `a string{bounds(low, high)} bytes`
 
-	return make("string", expect, leaf(expect, function(value)
-		return type(value) == "string" and #value >= low and #value <= high
-	end), function()
-		return Lync.str(low, high)
-	end, if low == 0
-		then function()
-			return ""
+	return make(
+		"string",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return type(value) == "string" and #value >= low and #value <= high
+			end
+		),
+		function()
+			return Lync.str(low, high)
+		end,
+		if low == 0 then function()
+				return ""
+			end
+			else cannot("a string with a minimum length"),
+		function(value)
+			return if type(value) == "string" and #value > high then string.sub(value, 1, high) else value
 		end
-		else cannot("a string with a minimum length"), function(value)
-		return if type(value) == "string" and #value > high then string.sub(value, 1, high) else value
-	end)
+	)
 end
 
 --[=[
@@ -525,6 +544,7 @@ function Schema.enum<T>(names: { T }): Schema<T>
 		if type(name) ~= "string" then
 			error(`Schema.enum needs strings, got {show(name)} at {index}`, 2)
 		end
+
 		allowed[name] = true
 		quoted[index] = `"{name}"`
 	end
@@ -532,20 +552,39 @@ function Schema.enum<T>(names: { T }): Schema<T>
 	const expect = `one of {table.concat(quoted, ", ")}`
 	const frozen = table.freeze(table.clone(names))
 
-	return make("enum", expect, leaf(expect, function(value)
-		return allowed[value] == true
-	end), function()
-		return Lync.enum(table.clone(frozen))
-	end, function()
-		return frozen[1]
-	end)
+	return make(
+		"enum",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return allowed[value] == true
+			end
+		),
+		function()
+			return Lync.enum(table.clone(frozen))
+		end,
+		function()
+			return frozen[1]
+		end
+	)
 end
 
 const function datatype(kind: string, type_name: string, build: () -> any, fallback: () -> any): any
 	const expect = `a {type_name}`
-	return make(kind, expect, leaf(expect, function(value)
-		return typeof(value) == type_name
-	end), build, fallback)
+
+	return make(
+		kind,
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return typeof(value) == type_name
+			end
+		),
+		build,
+		fallback
+	)
 end
 
 --[=[
@@ -556,11 +595,16 @@ end
 	a Vector2, sent as two 32 bit floats. its default is `Vector2.zero`
 ]=]
 function Schema.vector2(): Schema<Vector2>
-	return datatype("vector2", "Vector2", function()
-		return Lync.vec2()
-	end, function()
-		return Vector2.zero
-	end)
+	return datatype(
+		"vector2",
+		"Vector2",
+		function()
+			return Lync.vec2()
+		end,
+		function()
+			return Vector2.zero
+		end
+	)
 end
 
 --[=[
@@ -571,11 +615,16 @@ end
 	a Vector3, sent as three 32 bit floats. its default is `Vector3.zero`
 ]=]
 function Schema.vector3(): Schema<Vector3>
-	return datatype("vector3", "Vector3", function()
-		return Lync.vec3()
-	end, function()
-		return Vector3.zero
-	end)
+	return datatype(
+		"vector3",
+		"Vector3",
+		function()
+			return Lync.vec3()
+		end,
+		function()
+			return Vector3.zero
+		end
+	)
 end
 
 --[=[
@@ -587,11 +636,16 @@ end
 	default is `CFrame.identity`
 ]=]
 function Schema.cframe(): Schema<CFrame>
-	return datatype("cframe", "CFrame", function()
-		return Lync.cframe(Lync.vec3(), Lync.rotation.quat(ROTATION_PRECISION))
-	end, function()
-		return CFrame.identity
-	end)
+	return datatype(
+		"cframe",
+		"CFrame",
+		function()
+			return Lync.cframe(Lync.vec3(), Lync.rotation.quat(ROTATION_PRECISION))
+		end,
+		function()
+			return CFrame.identity
+		end
+	)
 end
 
 --[=[
@@ -602,11 +656,16 @@ end
 	a Color3, sent as three 32 bit floats. its default is black
 ]=]
 function Schema.color3(): Schema<Color3>
-	return datatype("color3", "Color3", function()
-		return Lync.color3()
-	end, function()
-		return Color3.new(0, 0, 0)
-	end)
+	return datatype(
+		"color3",
+		"Color3",
+		function()
+			return Lync.color3()
+		end,
+		function()
+			return Color3.new(0, 0, 0)
+		end
+	)
 end
 
 --[=[
@@ -627,11 +686,20 @@ end
 function Schema.instance(class: string?): Schema<Instance>
 	const expect = if class then `an Instance of class {class}` else "an Instance"
 
-	return make("instance", expect, leaf(expect, function(value)
-		return typeof(value) == "Instance" and (class == nil or (value :: Instance):IsA(class))
-	end), function()
-		return Lync.inst(class)
-	end, cannot("an instance"))
+	return make(
+		"instance",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return typeof(value) == "Instance" and (class == nil or (value :: Instance):IsA(class))
+			end
+		),
+		function()
+			return Lync.inst(class)
+		end,
+		cannot("an instance")
+	)
 end
 
 --[=[
@@ -648,13 +716,22 @@ function Schema.buffer(min: number?, max: number?): Schema<buffer>
 	const low, high = min or 0, max or DEFAULT_MAX
 	const expect = `a buffer{bounds(low, high)} bytes`
 
-	return make("buffer", expect, leaf(expect, function(value)
-		return type(value) == "buffer" and buffer.len(value) >= low and buffer.len(value) <= high
-	end), function()
-		return Lync.buffer(low, high)
-	end, function()
-		return buffer.create(low)
-	end)
+	return make(
+		"buffer",
+		expect,
+		leaf(
+			expect,
+			function(value)
+				return type(value) == "buffer" and buffer.len(value) >= low and buffer.len(value) <= high
+			end
+		),
+		function()
+			return Lync.buffer(low, high)
+		end,
+		function()
+			return buffer.create(low)
+		end
+	)
 end
 
 --[=[
@@ -668,29 +745,36 @@ end
 function Schema.optional<S>(schema: S): Schema<index<S, "_T">?>
 	const inner = node(schema)
 
-	return make("optional", `{inner._expect} or nil`, function(value)
-		if value == nil then
-			return nil, nil
-		end
-		return test(inner, value)
-	end, function()
-		return Lync.optional(codec_of(inner))
-	end, function()
-		return nil
-	end, function(value)
-		-- a part that cannot be repaired becomes nil rather than the default of `schema`
-		const repair = inner._repair
-		if repair then
-			const repaired = repair(value)
-			if fits(inner, repaired) then
-				return repaired
+	return make(
+		"optional",
+		`{inner._expect} or nil`,
+		function(value)
+			if value == nil then
+				return nil, nil
 			end
+
+			return test(inner, value)
+		end,
+		function()
+			return Lync.optional(codec_of(inner))
+		end,
+		function()
+			return nil
+		end,
+		function(value)
+			const repair = inner._repair
+
+			if repair then
+				const repaired = repair(value)
+				if fits(inner, repaired) then
+					return repaired
+				end
+			end
+			return nil
 		end
-		return nil
-	end)
+	)
 end
 
--- why the fields of `value` do not fit, skipping the field `skip`
 const function test_fields(fields: { [string]: Node }, value: { [any]: any }, skip: string?): (string?, string?)
 	for key in value do
 		if key ~= skip and (type(key) ~= "string" or fields[key] == nil) then
@@ -698,14 +782,7 @@ const function test_fields(fields: { [string]: Node }, value: { [any]: any }, sk
 		end
 	end
 
-	-- in a stable order, so the same value always reports the same field
-	const keys = {}
-	for key in fields do
-		table.insert(keys, key)
-	end
-	table.sort(keys)
-
-	for _, key in keys do
+	for _, key in Table.sort(Table.keys(fields)) do
 		const reason, path = test(fields[key], value[key])
 		if reason then
 			return reason, join(key, path)
@@ -753,29 +830,39 @@ function Schema.struct<T>(fields: T): Schema<Struct<T>>
 		if type(key) ~= "string" or not Schema.is(field) then
 			error(`Schema.struct needs a schema for every string key, got {show(field)} at {show(key)}`, 2)
 		end
+
 		frozen[key] = node(field)
 	end
+
 	table.freeze(frozen)
 
-	const schema = make("struct", "a table", function(value)
-		if type(value) ~= "table" then
-			return `expected a table, got {show(value)}`, ""
+	const schema = make(
+		"struct",
+		"a table",
+		function(value)
+			if type(value) ~= "table" then
+				return `expected a table, got {show(value)}`, ""
+			end
+			return test_fields(frozen, value, nil)
+		end,
+		function()
+			const codecs = {}
+			for key, field in frozen do
+				codecs[key] = codec_of(field)
+			end
+			return Lync.struct(codecs)
+		end,
+		function()
+			return repair_fields(frozen, nil)
+		end,
+		function(value)
+			return if type(value) == "table" then repair_fields(frozen, value) else value
 		end
-		return test_fields(frozen, value, nil)
-	end, function()
-		const codecs = {}
-		for key, field in frozen do
-			codecs[key] = codec_of(field)
-		end
-		return Lync.struct(codecs)
-	end, function()
-		return repair_fields(frozen, nil)
-	end, function(value)
-		return if type(value) == "table" then repair_fields(frozen, value) else value
-	end)
+	)
 
 	const built = node(schema)
 	built._fields = frozen
+
 	return schema
 end
 
@@ -796,55 +883,62 @@ function Schema.array<S>(item: S, min: number?, max: number?): Schema<{ index<S,
 	const low, high = min or 0, max or DEFAULT_MAX
 	const expect = `an array{bounds(low, high)} items`
 
-	return make("array", expect, function(value)
-		if type(value) ~= "table" then
-			return `expected {expect}, got {show(value)}`, ""
-		end
-
-		const length = #value
-		if count(value) ~= length then
-			return `expected {expect}, got a table with keys that are not 1 to {length}`, ""
-		elseif length < low or length > high then
-			return `expected {expect}, got {length} items`, ""
-		end
-
-		for index, element in value do
-			const reason, path = test(inner, element)
-			if reason then
-				return reason, join(index, path)
-			end
-		end
-
-		return nil, nil
-	end, function()
-		return Lync.array(codec_of(inner), low, high)
-	end, if low == 0
-		then function()
-			return {}
-		end
-		else cannot("an array with a minimum count"), function(value)
-		if type(value) ~= "table" then
-			return value
-		end
-
-		-- keeps the items that fit or can be repaired, in order, up to the maximum
-		const out = {}
-		for _, element in ipairs(value) do
-			if #out >= high then
-				break
+	return make(
+		"array",
+		expect,
+		function(value)
+			if type(value) ~= "table" then
+				return `expected {expect}, got {show(value)}`, ""
 			end
 
-			local repaired = element
-			const repair = inner._repair
-			if not fits(inner, repaired) and repair then
-				repaired = repair(repaired)
+			const length = #value
+			if not Table.is_array(value) then
+				return `expected {expect}, got a table with keys that are not 1 to {length}`, ""
+			elseif length < low or length > high then
+				return `expected {expect}, got {length} items`, ""
 			end
-			if fits(inner, repaired) then
-				table.insert(out, deep_clone(repaired))
+
+			for index, element in value do
+				const reason, path = test(inner, element)
+				if reason then
+					return reason, join(index, path)
+				end
 			end
+
+			return nil, nil
+		end,
+		function()
+			return Lync.array(codec_of(inner), low, high)
+		end,
+		if low == 0 then function()
+				return {}
+			end
+			else cannot("an array with a minimum count"),
+		function(value)
+			if type(value) ~= "table" then
+				return value
+			end
+
+			const out = {}
+			for _, element in ipairs(value) do
+				if #out >= high then
+					break
+				end
+
+				local repaired = element
+				const repair = inner._repair
+
+				if not fits(inner, repaired) and repair then
+					repaired = repair(repaired)
+				end
+
+				if fits(inner, repaired) then
+					table.insert(out, Table.copy(repaired, true))
+				end
+			end
+			return out
 		end
-		return out
-	end)
+	)
 end
 
 --[=[
@@ -859,64 +953,66 @@ end
 	a table of `min` to `max` pairs, 0 to 1000 when not given, where every key
 	fits `key` and every value fits `value`. its default is empty
 ]=]
-function Schema.map<K, V>(
-	key: K,
-	value: V,
-	min: number?,
-	max: number?
-): Schema<{ [index<K, "_T">]: index<V, "_T"> }>
+function Schema.map<K, V>(key: K, value: V, min: number?, max: number?): Schema<{ [index<K, "_T">]: index<V, "_T"> }>
 	const key_node, value_node = node(key), node(value)
 	const low, high = min or 0, max or DEFAULT_MAX
 	const expect = `a map{bounds(low, high)} pairs`
 
-	return make("map", expect, function(map)
-		if type(map) ~= "table" then
-			return `expected {expect}, got {show(map)}`, ""
-		end
-
-		const total = count(map)
-		if total < low or total > high then
-			return `expected {expect}, got {total} pairs`, ""
-		end
-
-		for entry_key, entry_value in map do
-			const key_reason = test(key_node, entry_key)
-			if key_reason then
-				return `is not a valid key, {key_reason}`, join(entry_key)
+	return make(
+		"map",
+		expect,
+		function(map)
+			if type(map) ~= "table" then
+				return `expected {expect}, got {show(map)}`, ""
 			end
 
-			const reason, path = test(value_node, entry_value)
-			if reason then
-				return reason, join(entry_key, path)
+			const total = Table.count(map)
+			if total < low or total > high then
+				return `expected {expect}, got {total} pairs`, ""
 			end
-		end
 
-		return nil, nil
-	end, function()
-		return Lync.map(codec_of(key_node), codec_of(value_node), low, high)
-	end, if low == 0
-		then function()
-			return {}
-		end
-		else cannot("a map with a minimum count"), function(map)
-		if type(map) ~= "table" then
-			return map
-		end
+			for entry_key, entry_value in map do
+				const key_reason = test(key_node, entry_key)
+				if key_reason then
+					return `is not a valid key, {key_reason}`, join(entry_key)
+				end
 
-		-- drops the pairs whose key does not fit, and repairs their values
-		const out = {}
-		local total = 0
-		for entry_key, entry_value in map do
-			if total >= high then
-				break
+				const reason, path = test(value_node, entry_value)
+				if reason then
+					return reason, join(entry_key, path)
+				end
 			end
-			if fits(key_node, entry_key) then
-				out[entry_key] = reconcile(value_node, entry_value)
-				total += 1
+
+			return nil, nil
+		end,
+		function()
+			return Lync.map(codec_of(key_node), codec_of(value_node), low, high)
+		end,
+		if low == 0 then function()
+				return {}
 			end
+			else cannot("a map with a minimum count"),
+		function(map)
+			if type(map) ~= "table" then
+				return map
+			end
+
+			const out = {}
+			local total = 0
+			for entry_key, entry_value in map do
+				if total >= high then
+					break
+				end
+
+				if fits(key_node, entry_key) then
+					out[entry_key] = reconcile(value_node, entry_value)
+					total += 1
+				end
+			end
+
+			return out
 		end
-		return out
-	end)
+	)
 end
 
 --[=[
@@ -958,9 +1054,11 @@ function Schema.tagged<T>(shape: T): Schema<Tagged<T>>
 		end
 		field, given = key, variants
 	end
+
 	if field == nil then
 		error("Schema.tagged needs a table like { kind = { name = Schema.struct(...) } }", 2)
 	end
+
 	const tag: string = field
 
 	const names = {}
@@ -969,49 +1067,60 @@ function Schema.tagged<T>(shape: T): Schema<Tagged<T>>
 		if type(name) ~= "string" or not Schema.is(variant) or node(variant)._fields == nil then
 			error(`Schema.tagged needs a struct for the variant {show(name)}`, 2)
 		end
+
 		frozen[name] = node(variant)
 		table.insert(names, `"{name}"`)
 	end
+
 	if #names == 0 then
 		error("Schema.tagged needs at least one variant", 2)
 	end
+
 	table.sort(names)
 	table.freeze(frozen)
 
 	const expect = `a table with {tag} set to one of {table.concat(names, ", ")}`
 
-	return make("tagged", expect, function(value)
-		if type(value) ~= "table" then
-			return `expected {expect}, got {show(value)}`, ""
-		end
+	return make(
+		"tagged",
+		expect,
+		function(value)
+			if type(value) ~= "table" then
+				return `expected {expect}, got {show(value)}`, ""
+			end
 
-		const variant = frozen[value[tag]]
-		if not variant then
-			return `expected one of {table.concat(names, ", ")}, got {show(value[tag])}`, join(tag)
-		end
+			const variant = frozen[value[tag]]
+			if not variant then
+				return `expected one of {table.concat(names, ", ")}, got {show(value[tag])}`, join(tag)
+			end
 
-		return test_fields(variant._fields :: any, value, tag)
-	end, function()
-		const codecs = {}
-		for name, variant in frozen do
-			codecs[name] = codec_of(variant)
-		end
-		return Lync.tagged(tag, codecs)
-	end, cannot("a tagged union"), function(value)
-		if type(value) ~= "table" then
-			return value
-		end
+			return test_fields(variant._fields :: any, value, tag)
+		end,
+		function()
+			const codecs = {}
+			for name, variant in frozen do
+				codecs[name] = codec_of(variant)
+			end
 
-		const name = value[tag]
-		const variant = frozen[name]
-		if not variant then
-			return value
-		end
+			return Lync.tagged(tag, codecs)
+		end,
+		cannot("a tagged union"),
+		function(value)
+			if type(value) ~= "table" then
+				return value
+			end
 
-		const out = repair_fields(variant._fields :: any, value)
-		out[tag] = name
-		return out
-	end)
+			const name = value[tag]
+			const variant = frozen[name]
+			if not variant then
+				return value
+			end
+
+			const out = repair_fields(variant._fields :: any, value)
+			out[tag] = name
+			return out
+		end
+	)
 end
 
 --[=[
@@ -1046,9 +1155,11 @@ end
 ]=]
 function Schema.assert(self: Node, value: unknown): any
 	const reason = explain(self, value)
+
 	if reason then
 		error(reason, 2)
 	end
+
 	return value :: any
 end
 
@@ -1094,7 +1205,8 @@ function Schema.default(self: Node, value: unknown): Node
 
 	const new = copy(self)
 	new._has_default = true
-	new._default = deep_clone(value)
+	new._default = Table.copy(value, true)
+
 	return new
 end
 
@@ -1117,8 +1229,10 @@ end
 function Schema.refine(self: Node, check: (value: any) -> string?): Node
 	const new = copy(self)
 	const refines = table.clone(self._refines)
+
 	table.insert(refines, check)
 	new._refines = refines
+
 	return new
 end
 

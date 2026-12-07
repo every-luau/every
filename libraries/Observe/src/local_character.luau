@@ -7,6 +7,7 @@ const character = require("./character")
 --[=[
 	@within Observe
 	@function local_character
+	@client
 	@return Observable<Model>
 	@error "Observe.local_character only exists on the client"
 

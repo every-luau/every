@@ -60,27 +60,17 @@ export type Atom<T> = Stream<T> & {
 	observe: (self: Atom<T>, callback: (new: T, old: T?) -> ()) -> Connection,
 }
 
--- the subscriptions to an atom, one entry each so the same function subscribed
--- twice is called twice and removed separately
 type Listeners = { [{ (value: any) -> () }]: true }
 
--- an atom keeps the metatable of a stream so Stream treats it as one, so its
--- own methods are copied onto it
-const methods: any = {}
-
--- what [Atom:observe] has before the first value
 const UNSET = table.freeze({})
 
--- the destroy of every stream, which disconnects what `listen` and `each` gave
+const methods: any = {}
 const destroy_stream: (stream: any) -> () = (Stream.never() :: any).destroy
 
--- whether `value` is a table without a metatable. a table with one is an
--- object, kept as is and compared by reference
 const function is_plain(value: any): boolean
 	return type(value) == "table" and getmetatable(value) == nil
 end
 
--- a copy of `value` with every plain table inside copied too
 const function deep_copy<T>(value: T): T
 	if not is_plain(value) then
 		return value
@@ -90,14 +80,15 @@ const function deep_copy<T>(value: T): T
 	for key, item in value :: any do
 		copy[deep_copy(key)] = deep_copy(item)
 	end
+
 	return copy :: any
 end
 
--- whether `left` and `right` are equal, comparing plain tables key by key
 const function deep_equal(left: any, right: any): boolean
 	if left == right then
 		return true
 	end
+
 	if not is_plain(left) or not is_plain(right) then
 		return false
 	end
@@ -107,18 +98,19 @@ const function deep_equal(left: any, right: any): boolean
 			return false
 		end
 	end
+
 	for key in right do
 		if left[key] == nil then
 			return false
 		end
 	end
+
 	return true
 end
 
--- emits `value` to every subscription of `atom`. subscriptions added meanwhile
--- wait for the next change, and removed ones are skipped
 const function notify(atom: any, value: any)
 	const listeners: Listeners = atom._listeners
+
 	for subscription in table.clone(listeners) do
 		if listeners[subscription] then
 			subscription[1](value)
@@ -152,9 +144,10 @@ function Atom.new<T>(value: T): Atom<T>
 	atom._value = value
 	atom._initial = deep_copy(value)
 	atom._frozen = false
-	-- the value when the running Atom.batch started, while there is one
+
 	atom._batch = false
 	atom._listeners = listeners
+
 	for name, method in methods do
 		atom[name] = method
 	end
@@ -193,6 +186,7 @@ end
 ]=]
 function Atom.batch(atoms: { Atom<any> }, callback: () -> ())
 	const batching: { any } = {}
+
 	for _, atom: any in atoms do
 		if not atom._batch then
 			atom._batch = { old = deep_copy(atom._value) }
@@ -205,6 +199,7 @@ function Atom.batch(atoms: { Atom<any> }, callback: () -> ())
 	for _, atom in batching do
 		const old = atom._batch.old
 		atom._batch = false
+
 		if not deep_equal(atom._value, old) then
 			notify(atom, atom._value)
 		end
@@ -379,6 +374,7 @@ function methods.transaction<T>(self: Atom<T>, callback: (value: T) -> T): Atom<
 	const atom: any = self
 	const was_frozen = atom._frozen
 	atom._frozen = true
+
 	const ok, result = pcall(callback, self:get())
 	atom._frozen = was_frozen
 
@@ -412,6 +408,7 @@ function methods.observe<T>(self: Atom<T>, callback: (new: T, old: T?) -> ()): C
 	return self:listen(function(value: T)
 		const old = if last == UNSET then nil else last
 		last = value
+
 		Thread(callback, value, old)
 	end)
 end

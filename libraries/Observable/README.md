@@ -2,9 +2,9 @@
 
 Observable follows a set of things that come and go, and hands out a Brio for each while it is there
 
-an observable announces when an item joins and when it leaves, like the players in the game or the parts with a tag. subscribing gives a [Brio](https://every-luau.github.io/docs/brio) for every item: `brio:get_value()` reads it, and `brio:to_void()` gives a Void cleaned once the item leaves. `Observable.from_stream` turns a [Stream](https://every-luau.github.io/docs/stream) into an observable whose only item is its latest value. chain `filter`, `map` and `flat_map` before subscribing, which returns a [Connection](https://every-luau.github.io/docs/connection)
+an observable announces when an item joins and when it leaves, like the players in the game or the parts with a tag. subscribing gives a [Brio](https://every-luau.github.io/brio) for every item: `brio:get_value()` reads it, and `brio:to_void()` gives a Void cleaned once the item leaves. `Observable.from_stream` turns a [Stream](https://every-luau.github.io/stream) into an observable whose only item is its latest value. chain `filter`, `map` and `flat_map` before subscribing, which returns a [Connection](https://every-luau.github.io/connection)
 
-**[Documentation](https://every-luau.github.io/docs/observable)**
+**[Documentation](https://every-luau.github.io/observable)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Observable = { name = "every/observable", version = "^0.0.1" }
 embr install
 ```
 
-installs [Brio](https://every-luau.github.io/docs/brio), [Connection](https://every-luau.github.io/docs/connection), [Stream](https://every-luau.github.io/docs/stream), [Thread](https://every-luau.github.io/docs/thread) and [Void](https://every-luau.github.io/docs/void) with it
+installs [Brio](https://every-luau.github.io/brio), [Connection](https://every-luau.github.io/connection), [Stream](https://every-luau.github.io/stream), [Thread](https://every-luau.github.io/thread) and [Void](https://every-luau.github.io/void) with it
 
 ## Usage
 
@@ -49,7 +49,7 @@ doors:count():listen(print)
 connection:disconnect()
 ```
 
-[Observe](https://every-luau.github.io/docs/observe) has observables ready for players, characters, children, tags and more
+[Observe](https://every-luau.github.io/observe) has observables ready for players, characters, children, tags and more
 
 ## License
 

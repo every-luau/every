@@ -2,9 +2,9 @@
 
 Loop calls a callback every few seconds, driven by Heartbeat
 
-call the module or `Loop.new` with an interval and a callback. the callback gets the time that passed since its last call, and the loop runs until the returned [Connection](https://every-luau.github.io/docs/connection) is disconnected
+call the module or `Loop.new` with an interval and a callback. the callback gets the time that passed since its last call, and the loop runs until the returned [Connection](https://every-luau.github.io/connection) is disconnected
 
-**[Documentation](https://every-luau.github.io/docs/loop)**
+**[Documentation](https://every-luau.github.io/loop)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Loop = { name = "every/loop", version = "^0.0.1" }
 embr install
 ```
 
-installs [Connection](https://every-luau.github.io/docs/connection) with it
+installs [Connection](https://every-luau.github.io/connection) with it
 
 ## Usage
 

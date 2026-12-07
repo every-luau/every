@@ -1,5 +1,5 @@
 title = "Leaderboard"
-description = ""
+description = "Leaderboard ranks players on any value saved in a DataStore, with the order you choose, extra data and countries."
 gitRepoUrl = "https://github.com/every-luau/every"
 gitSourceBranch = "main"
 

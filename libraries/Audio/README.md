@@ -2,7 +2,7 @@
 
 <!-- One line on what it does, the same as `description` in fumablox.toml and ember.toml. -->
 
-**[Documentation](https://every-luau.github.io/docs/audio)**
+**[Documentation](https://every-luau.github.io/audio)**
 
 ## Installation
 

@@ -39,12 +39,7 @@ const RunService = game:GetService("RunService")
 
 const presets = require("@self/presets")
 
--- the positions an offset is rounded to. each sequence is made once per
--- position and kept, so a looping gradient stops allocating after one loop
 const STEPS = 512
-
--- a ColorSequence takes 20 keypoints, and shifting one adds a keypoint at
--- each end
 const MAX_KEYPOINTS = 18
 
 const TAU = 2 * math.pi
@@ -66,29 +61,7 @@ export type Target = GuiObject | UIStroke | UIGradient
 	the names [Gradient.preset] takes. the ones ending in `Outline`, and
 	`Wave`, only paint strokes
 ]=]
-export type Preset =
-	"Bubblegum"
-	| "Chrome"
-	| "Death"
-	| "Electric"
-	| "Fire"
-	| "Galaxy"
-	| "Ghost"
-	| "Gold"
-	| "Ice"
-	| "Lava"
-	| "Matrix"
-	| "Neon"
-	| "Oceanic"
-	| "Rainbow"
-	| "Shine"
-	| "Silver"
-	| "Sunset"
-	| "Zebra"
-	| "GreenOutline"
-	| "RainbowOutline"
-	| "ShineOutline"
-	| "Wave"
+export type Preset = "Bubblegum" | "Chrome" | "Death" | "Electric" | "Fire" | "Galaxy" | "Ghost" | "Gold" | "Ice" | "Lava" | "Matrix" | "Neon" | "Oceanic" | "Rainbow" | "Shine" | "Silver" | "Sunset" | "Zebra" | "GreenOutline" | "RainbowOutline" | "ShineOutline" | "Wave"
 
 --[=[
 	@within Gradient
@@ -98,10 +71,7 @@ export type Preset =
 
 	what [Gradient.preset] takes besides the name
 ]=]
-export type PresetOptions = {
-	speed: number?,
-	color: Color3?,
-}
+export type PresetOptions = { speed: number?, color: Color3? }
 
 export type Gradient = {
 	set_color: (self: Gradient, color: ColorSequence) -> Gradient,
@@ -124,39 +94,33 @@ export type Gradient = {
 	destroy: (self: Gradient) -> (),
 }
 
--- a UIGradient a gradient paints
 type Paint = {
 	gradient: UIGradient,
-	-- the gradient whose colors it shows, the stroke gradient for strokes
 	painter: any,
-	-- the gradient it was added to, and the target given to it
 	owner: any,
 	target: Instance,
 	created: boolean,
-	-- what a UIGradient that was already there showed, put back on remove
-	saved: { color: ColorSequence, transparency: NumberSequence, rotation: number }?,
-	-- the UIStroke it is in, its thickness before any pulse, and whether
-	-- the gradient made it
+	saved: {
+		color: ColorSequence,
+		transparency: NumberSequence,
+		rotation: number,
+	}?,
 	stroke: UIStroke?,
 	thickness: number,
 	created_stroke: boolean,
 	destroying: RBXScriptConnection,
 }
 
--- a looping sequence, as the times and values of its keypoints
 type Track = {
 	times: { number },
 	values: { any },
-	-- the sequence itself when every value is the same, so it never moves
 	constant: any,
-	-- the shifted sequences made so far, by position
 	cache: { [number]: any },
 }
 
 const Gradient = {}
 Gradient.__index = Gradient
 
--- the gradients that move, stepped every frame while there are some
 const moving: { [any]: true } = {}
 local heartbeat: RBXScriptConnection? = nil
 
@@ -168,9 +132,6 @@ const function lerp_number(from: number, to: number, alpha: number): number
 	return from + (to - from) * alpha
 end
 
--- reads the keypoints of a ColorSequence or a NumberSequence as a loop. the
--- last keypoint stands where the first one does on the next loop, so it is
--- dropped when it shows the same value, and moved just before it otherwise
 const function track(sequence: any, label: string): Track
 	const keypoints = sequence.Keypoints
 	local count = #keypoints
@@ -189,7 +150,10 @@ const function track(sequence: any, label: string): Track
 		times[count] = math.max(1 - 1e-4, times[count - 1])
 	end
 	if count > MAX_KEYPOINTS then
-		error(`[Gradient] {label} has too many keypoints, 19 at most, or 18 when the last one differs from the first`, 3)
+		error(
+			`[Gradient] {label} has too many keypoints, 19 at most, or 18 when the last one differs from the first`,
+			3
+		)
 	end
 
 	local constant = sequence
@@ -203,15 +167,16 @@ const function track(sequence: any, label: string): Track
 	return { times = times, values = values, constant = constant, cache = {} }
 end
 
--- the sequence of `loop` moved forward by `offset`, from 0 to 1. the
--- keypoints pushed past the end come back from the start, so their order
--- only rotates, and both ends get the value between the last keypoint and the
--- first one of the next loop
-const function shift(loop: Track, offset: number, lerp: (any, any, number) -> any, keypoint: (number, any) -> any, sequence: (any) -> any): any
+const function shift(
+	loop: Track,
+	offset: number,
+	lerp: (any, any, number) -> any,
+	keypoint: (number, any) -> any,
+	sequence: (any) -> any
+): any
 	const times, values = loop.times, loop.values
 	const count = #times
 
-	-- the first keypoint pushed past the end, count + 1 for none
 	local split = count + 1
 	for index = 1, count do
 		if times[index] + offset >= 1 then
@@ -241,8 +206,6 @@ const function shift(loop: Track, offset: number, lerp: (any, any, number) -> an
 	return sequence(keypoints)
 end
 
--- the position of `offset` among the STEPS ones, 0 for a sequence that
--- never moves
 const function position(loop: Track, offset: number): number
 	return if loop.constant then 0 else offset * STEPS // 1
 end
@@ -252,11 +215,13 @@ const function color_at(self: any, slot: number): ColorSequence
 	if loop.constant then
 		return loop.constant
 	end
+
 	local cached = loop.cache[slot]
 	if not cached then
 		cached = shift(loop, slot / STEPS, lerp_color, ColorSequenceKeypoint.new, ColorSequence.new)
 		loop.cache[slot] = cached
 	end
+
 	return cached
 end
 
@@ -265,11 +230,13 @@ const function transparency_at(self: any, slot: number): NumberSequence
 	if loop.constant then
 		return loop.constant
 	end
+
 	local cached = loop.cache[slot]
 	if not cached then
 		cached = shift(loop, slot / STEPS, lerp_number, NumberSequenceKeypoint.new, NumberSequence.new)
 		loop.cache[slot] = cached
 	end
+
 	return cached
 end
 
@@ -277,7 +244,6 @@ const function rotation_of(self: any): number
 	return self._rotation + self._sway_amplitude * math.sin(self._time * self._sway_speed * TAU)
 end
 
--- how much the pulse scales the thickness of strokes now
 const function scale_of(self: any): number
 	if self._pulse_speed == 0 then
 		return 1
@@ -286,7 +252,6 @@ const function scale_of(self: any): number
 	return self._pulse_min + (self._pulse_max - self._pulse_min) * wave
 end
 
--- shows the current state on one paint
 const function show(self: any, paint: Paint)
 	const gradient = paint.gradient
 	gradient.Color = color_at(self, position(self._color, self._offset))
@@ -298,8 +263,6 @@ const function show(self: any, paint: Paint)
 	end
 end
 
--- shows what changed since the last render on every paint. what stays the
--- same is not set again
 const function render(self: any)
 	const color_slot = position(self._color, self._offset)
 	if color_slot ~= self._shown_color then
@@ -345,11 +308,11 @@ const function step(dt: number)
 		self._offset = (self._offset + self._speed * dt) % 1
 		self._transparency_offset = (self._transparency_offset + self._transparency_speed * dt) % 1
 		self._rotation = (self._rotation + self._rotation_speed * dt) % 360
+
 		render(self)
 	end
 end
 
--- whether `self` changes over time
 const function is_moving(self: any): boolean
 	return (self._speed ~= 0 and not self._color.constant)
 		or (self._transparency_speed ~= 0 and not self._transparency.constant)
@@ -358,25 +321,25 @@ const function is_moving(self: any): boolean
 		or self._pulse_speed ~= 0
 end
 
--- steps `self` every frame while it plays, moves and paints something, and
--- shows what changed
 const function update(self: any)
 	if self._playing and next(self._paints) ~= nil and is_moving(self) then
 		moving[self] = true
+
 		if not heartbeat then
 			heartbeat = RunService.Heartbeat:Connect(step)
 		end
 	else
 		moving[self] = nil
+
 		if heartbeat and next(moving) == nil then
 			heartbeat:Disconnect()
 			heartbeat = nil
 		end
 	end
+
 	render(self)
 end
 
--- stops painting `paint`, without touching its UIGradient
 const function forget(paint: Paint)
 	paint.destroying:Disconnect()
 	paint.painter._paints[paint] = nil
@@ -395,8 +358,6 @@ const function forget(paint: Paint)
 	update(paint.painter)
 end
 
--- stops painting `paint`, and puts its UIGradient and UIStroke back as they
--- were
 const function unpaint(paint: Paint)
 	paint.destroying:Disconnect()
 	paint.painter._paints[paint] = nil
@@ -421,22 +382,28 @@ const function unpaint(paint: Paint)
 	end
 end
 
--- paints `gradient` with `painter`, for `target` added to `owner`
-const function paint(owner: any, painter: any, target: Instance, gradient: UIGradient, created: boolean, stroke: UIStroke?): Paint
+const function paint(
+	owner: any,
+	painter: any,
+	target: Instance,
+	gradient: UIGradient,
+	created: boolean,
+	stroke: UIStroke?
+): Paint
 	const new: Paint = {
 		gradient = gradient,
 		painter = painter,
 		owner = owner,
 		target = target,
 		created = created,
-		saved = if created
-			then nil
+		saved = if created then nil
 			else { color = gradient.Color, transparency = gradient.Transparency, rotation = gradient.Rotation },
 		stroke = stroke,
 		thickness = if stroke then stroke.Thickness else 0,
 		created_stroke = false,
 		destroying = nil :: any,
 	}
+
 	new.destroying = gradient.Destroying:Connect(function()
 		forget(new)
 	end)
@@ -446,10 +413,10 @@ const function paint(owner: any, painter: any, target: Instance, gradient: UIGra
 	return new
 end
 
--- paints the UIGradient in `container`, made when there is none
 const function paint_inside(owner: any, painter: any, target: Instance, container: GuiObject | UIStroke): Paint
 	local gradient = container:FindFirstChildWhichIsA("UIGradient")
 	const created = gradient == nil
+
 	if not gradient then
 		const made = Instance.new("UIGradient")
 		made.Parent = container
@@ -467,33 +434,35 @@ const function paint_inside(owner: any, painter: any, target: Instance, containe
 end
 
 const function new_gradient(color: ColorSequence, transparency: (number | NumberSequence)?): Gradient
-	const self = setmetatable({
-		_color = nil :: any,
-		_transparency = nil :: any,
-		_offset = 0,
-		_speed = 0,
-		_transparency_offset = 0,
-		_transparency_speed = 0,
-		_rotation = 0,
-		_rotation_speed = 0,
-		_sway_amplitude = 0,
-		_sway_speed = 0,
-		_pulse_min = 1,
-		_pulse_max = 1,
-		_pulse_speed = 0,
-		-- seconds it played, for the sway and the pulse
-		_time = 0,
-		_shown_color = -1,
-		_shown_transparency = -1,
-		_shown_rotation = 0,
-		_shown_scale = 1,
-		_paints = {} :: { [Paint]: true },
-		_added = {} :: { [Instance]: { Paint } },
-		_stroke = false :: any,
-		_fill = true,
-		_playing = true,
-		_destroyed = false,
-	}, Gradient)
+	const self = setmetatable(
+		{
+			_color = nil :: any,
+			_transparency = nil :: any,
+			_offset = 0,
+			_speed = 0,
+			_transparency_offset = 0,
+			_transparency_speed = 0,
+			_rotation = 0,
+			_rotation_speed = 0,
+			_sway_amplitude = 0,
+			_sway_speed = 0,
+			_pulse_min = 1,
+			_pulse_max = 1,
+			_pulse_speed = 0,
+			_time = 0,
+			_shown_color = -1,
+			_shown_transparency = -1,
+			_shown_rotation = 0,
+			_shown_scale = 1,
+			_paints = {} :: { [Paint]: true },
+			_added = {} :: { [Instance]: { Paint } },
+			_stroke = false :: any,
+			_fill = true,
+			_playing = true,
+			_destroyed = false,
+		},
+		Gradient
+	)
 
 	self._color = track(color, "the color")
 	self._transparency = track(
@@ -588,6 +557,7 @@ function Gradient.set_color(self: Gradient, color: ColorSequence): Gradient
 	const gradient = self :: any
 	gradient._color = track(color, "the color")
 	gradient._shown_color = -1
+
 	update(gradient)
 	return self
 end
@@ -623,6 +593,7 @@ end
 function Gradient.set_speed(self: Gradient, speed: number): Gradient
 	const gradient = self :: any
 	gradient._speed = speed
+
 	update(gradient)
 	return self
 end
@@ -638,6 +609,7 @@ end
 function Gradient.set_offset(self: Gradient, offset: number): Gradient
 	const gradient = self :: any
 	gradient._offset = offset % 1
+
 	update(gradient)
 	return self
 end
@@ -653,6 +625,7 @@ end
 function Gradient.set_transparency_speed(self: Gradient, speed: number): Gradient
 	const gradient = self :: any
 	gradient._transparency_speed = speed
+
 	update(gradient)
 	return self
 end
@@ -668,6 +641,7 @@ end
 function Gradient.set_transparency_offset(self: Gradient, offset: number): Gradient
 	const gradient = self :: any
 	gradient._transparency_offset = offset % 1
+
 	update(gradient)
 	return self
 end
@@ -683,6 +657,7 @@ end
 function Gradient.set_rotation(self: Gradient, rotation: number): Gradient
 	const gradient = self :: any
 	gradient._rotation = rotation % 360
+
 	update(gradient)
 	return self
 end
@@ -698,6 +673,7 @@ end
 function Gradient.set_rotation_speed(self: Gradient, speed: number): Gradient
 	const gradient = self :: any
 	gradient._rotation_speed = speed
+
 	update(gradient)
 	return self
 end
@@ -716,6 +692,7 @@ function Gradient.set_sway(self: Gradient, amplitude: number, speed: number): Gr
 	const gradient = self :: any
 	gradient._sway_amplitude = amplitude
 	gradient._sway_speed = speed
+
 	update(gradient)
 	return self
 end
@@ -737,6 +714,7 @@ function Gradient.set_pulse(self: Gradient, min: number, max: number, speed: num
 	gradient._pulse_min = min
 	gradient._pulse_max = max
 	gradient._pulse_speed = speed
+
 	update(gradient)
 	return self
 end
@@ -753,8 +731,10 @@ end
 ]=]
 function Gradient.set_stroke(self: Gradient, stroke: Gradient?): Gradient
 	assert(stroke == nil or Gradient.is(stroke), "[Gradient] set_stroke needs a gradient or nil")
+
 	const gradient = self :: any
 	gradient._stroke = stroke or false
+
 	return self
 end
 
@@ -770,6 +750,7 @@ end
 function Gradient.set_fill(self: Gradient, fill: boolean): Gradient
 	const gradient = self :: any
 	gradient._fill = fill
+
 	return self
 end
 
@@ -798,6 +779,7 @@ function Gradient.add(self: Gradient, target: Target, stroke: (boolean | number)
 	if gradient._destroyed or gradient._added[target] then
 		return self
 	end
+
 	assert(typeof(target) == "Instance", `[Gradient] add needs an Instance, got a {typeof(target)}`)
 
 	const painter = gradient
@@ -824,17 +806,20 @@ function Gradient.add(self: Gradient, target: Target, stroke: (boolean | number)
 		if gradient._fill then
 			table.insert(paints, paint_inside(gradient, painter, target, target))
 		end
+
 		if stroke or not gradient._fill then
 			for _, child in target:GetChildren() do
 				if child:IsA("UIStroke") then
 					table.insert(paints, paint_inside(gradient, stroke_painter, target, child))
 				end
 			end
+
 			if type(stroke) == "number" and #paints == (if gradient._fill then 1 else 0) then
 				const made = Instance.new("UIStroke")
 				made.Color = WHITE
 				made.Thickness = stroke
 				made.Parent = target
+
 				const added = paint_inside(gradient, stroke_painter, target, made)
 				added.created_stroke = true
 				table.insert(paints, added)
@@ -847,10 +832,12 @@ function Gradient.add(self: Gradient, target: Target, stroke: (boolean | number)
 	if #paints > 0 then
 		gradient._added[target] = paints
 	end
+
 	update(painter)
 	if stroke_painter ~= painter then
 		update(stroke_painter)
 	end
+
 	return self
 end
 
@@ -869,6 +856,7 @@ function Gradient.remove(self: Gradient, target: Target): Gradient
 	if not paints then
 		return self
 	end
+
 	gradient._added[target] = nil
 
 	const painters: { [any]: true } = {}
@@ -876,9 +864,11 @@ function Gradient.remove(self: Gradient, target: Target): Gradient
 		painters[entry.painter] = true
 		unpaint(entry)
 	end
+
 	for painter in painters do
 		update(painter)
 	end
+
 	return self
 end
 
@@ -894,11 +884,14 @@ function Gradient.play(self: Gradient): Gradient
 	if gradient._destroyed then
 		return self
 	end
+
 	gradient._playing = true
 	update(gradient)
+
 	if gradient._stroke then
 		gradient._stroke:play()
 	end
+
 	return self
 end
 
@@ -912,10 +905,13 @@ end
 function Gradient.pause(self: Gradient): Gradient
 	const gradient = self :: any
 	gradient._playing = false
+
 	update(gradient)
+
 	if gradient._stroke then
 		gradient._stroke:pause()
 	end
+
 	return self
 end
 
@@ -942,12 +938,15 @@ function Gradient.destroy(self: Gradient)
 	if gradient._destroyed then
 		return
 	end
+
 	for target in table.clone(gradient._added) do
 		self:remove(target)
 	end
+
 	gradient._destroyed = true
 	gradient._playing = false
 	update(gradient)
+
 	if gradient._stroke then
 		gradient._stroke:destroy()
 	end

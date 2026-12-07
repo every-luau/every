@@ -32,6 +32,7 @@
 
 const core = require("@self/core")
 require("@self/operators")
+
 const sources = require("@self/sources")
 const instances = require("@self/instances")
 const stream_types = require("@self/types")

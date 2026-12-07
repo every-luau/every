@@ -8,10 +8,8 @@
 
 const colors = require("./colors")
 
--- what a preset gets: `new` builds a gradient from colors and a transparency
 type Build = (new: (color: ColorSequence, transparency: (number | NumberSequence)?) -> any, speed: number, color: Color3) -> any
 
--- degrees a second an outline turns at speed 1
 const TURN = 360
 
 -- a ColorSequence from `color` to a lighter `color` in the middle and back
@@ -27,10 +25,9 @@ end
 -- and speeds, the stroke speed relative to the fill one
 const function paired(sequence: ColorSequence, fill_rotation: number, stroke_rotation: number, stroke_speed: number): Build
 	return function(new, speed)
-		return new(sequence)
-			:set_rotation(fill_rotation)
-			:set_speed(speed)
-			:set_stroke(new(sequence):set_rotation(stroke_rotation):set_speed(speed * stroke_speed))
+		return new(sequence):set_rotation(fill_rotation):set_speed(speed):set_stroke(
+			new(sequence):set_rotation(stroke_rotation):set_speed(speed * stroke_speed)
+		)
 	end
 end
 
@@ -51,11 +48,11 @@ const presets: { [string]: Build } = {
 	Death = paired(colors.Death, -90, -85, -1),
 	Electric = function(new, speed)
 		return new(colors.Electric):set_rotation(-60):set_speed(speed * 2.5):set_sway(30, speed * 0.8):set_stroke(
-			new(colors.Electric)
-				:set_rotation(60)
-				:set_speed(-speed * 2)
-				:set_sway(-30, speed * 0.72)
-				:set_pulse(1, 1.4, speed)
+			new(colors.Electric):set_rotation(60):set_speed(-speed * 2):set_sway(-30, speed * 0.72):set_pulse(
+				1,
+				1.4,
+				speed
+			)
 		)
 	end,
 	Fire = function(new, speed)
@@ -106,7 +103,6 @@ const presets: { [string]: Build } = {
 			new(colors.Zebra):set_rotation(90):set_offset(0.5):set_speed(speed)
 		)
 	end,
-
 	GreenOutline = outline(colors.Green, colors.Arc, 5),
 	RainbowOutline = outline(colors.Rainbow, nil, 5),
 	ShineOutline = function(new, speed, color)

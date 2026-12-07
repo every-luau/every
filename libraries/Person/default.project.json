@@ -1,0 +1,6 @@
+{
+  "name": "Person",
+  "tree": {
+    "$path": "src"
+  }
+}

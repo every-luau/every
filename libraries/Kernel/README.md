@@ -4,7 +4,7 @@ Kernel adds roles, commands and a log on top of the Konsole command console
 
 give roles to players by user id, group rank, game pass or your own check, then make commands that need one of them. [Konsole](https://github.com/KYRORBLX/Konsole) parses the arguments, checks the rank and shows the console, and Kernel resolves the roles, limits how fast a player sends commands and logs every command run on the server
 
-**[Documentation](https://every-luau.github.io/docs/kernel)**
+**[Documentation](https://every-luau.github.io/kernel)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Kernel = { name = "every/kernel", version = "^0.0.1" }
 embr install
 ```
 
-installs Konsole, [Ratelimit](https://every-luau.github.io/docs/ratelimit) and [Signal](https://every-luau.github.io/docs/signal) with it
+installs Konsole, [Ratelimit](https://every-luau.github.io/ratelimit) and [Signal](https://every-luau.github.io/signal) with it
 
 ## Usage
 

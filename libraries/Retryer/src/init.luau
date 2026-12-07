@@ -23,8 +23,6 @@
 	:::
 ]=]
 
--- calls `callback` until it succeeds or `attempts` ran out, waiting
--- `wait_for(attempt)` seconds between attempts
 const function retry<A..., R...>(
 	attempts: number,
 	wait_for: ((attempt: number) -> number)?,
@@ -50,8 +48,6 @@ const function retry<A..., R...>(
 	return (table.unpack :: any)(results, 1, results.n)
 end
 
--- calls `callback` until it succeeds, waiting `wait_for(attempt)` seconds
--- between attempts, and returns what it returned
 const function retry_forever<A..., R...>(wait_for: (attempt: number) -> number, callback: (A...) -> R..., ...: A...): R...
 	local attempt = 0
 	while true do
@@ -94,9 +90,14 @@ end
 	and returns like `pcall` for the last attempt
 ]=]
 const function delay<A..., R...>(seconds: number, attempts: number, callback: (A...) -> R..., ...: A...): (boolean, R...)
-	return retry(attempts, function()
-		return seconds
-	end, callback, ...)
+	return retry(
+		attempts,
+		function()
+			return seconds
+		end,
+		callback,
+		...
+	)
 end
 
 --[=[
@@ -118,16 +119,15 @@ end
 	Retryer.exp(0.5, 2, 4, request)
 	```
 ]=]
-const function exp<A..., R...>(
-	seconds: number,
-	base: number,
-	attempts: number,
-	callback: (A...) -> R...,
-	...: A...
-): (boolean, R...)
-	return retry(attempts, function(attempt)
-		return seconds + base ^ attempt
-	end, callback, ...)
+const function exp<A..., R...>(seconds: number, base: number, attempts: number, callback: (A...) -> R..., ...: A...): (boolean, R...)
+	return retry(
+		attempts,
+		function(attempt)
+			return seconds + base ^ attempt
+		end,
+		callback,
+		...
+	)
 end
 
 --[=[
@@ -143,9 +143,13 @@ end
 	returns what it returned
 ]=]
 const function inf_delay<A..., R...>(seconds: number, callback: (A...) -> R..., ...: A...): R...
-	return retry_forever(function()
-		return seconds
-	end, callback, ...)
+	return retry_forever(
+		function()
+			return seconds
+		end,
+		callback,
+		...
+	)
 end
 
 --[=[
@@ -162,9 +166,13 @@ end
 	each failed attempt, and returns what it returned
 ]=]
 const function inf_exp<A..., R...>(seconds: number, base: number, callback: (A...) -> R..., ...: A...): R...
-	return retry_forever(function(attempt)
-		return seconds + base ^ attempt
-	end, callback, ...)
+	return retry_forever(
+		function(attempt)
+			return seconds + base ^ attempt
+		end,
+		callback,
+		...
+	)
 end
 
 return table.freeze({

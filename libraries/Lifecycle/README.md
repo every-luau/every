@@ -4,7 +4,7 @@ Lifecycle builds objects whose lifecycle hooks are registered with chainable cal
 
 any `on_name` call registers the hook `name`, so a lifecycle has whatever hooks you give it. calling the hook then runs what was registered, and `extend` runs the hooks of a base first
 
-**[Documentation](https://every-luau.github.io/docs/lifecycle)**
+**[Documentation](https://every-luau.github.io/lifecycle)**
 
 ## Installation
 

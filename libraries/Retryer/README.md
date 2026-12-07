@@ -4,7 +4,7 @@ Retryer calls a function again until it stops erroring, with different waits
 
 pick how long to wait between attempts: nothing with `zero_delay`, a fixed delay with `delay`, or a growing one with `exp`. each returns whether it worked and the results or the last error, and the `inf_` versions keep trying until it works
 
-**[Documentation](https://every-luau.github.io/docs/retryer)**
+**[Documentation](https://every-luau.github.io/retryer)**
 
 ## Installation
 

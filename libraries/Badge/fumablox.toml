@@ -1,5 +1,5 @@
 title = "Badge"
-description = ""
+description = "Badge gives badges, checks who owns them and reads their info, with retries and a cache."
 gitRepoUrl = "https://github.com/every-luau/every"
 gitSourceBranch = "main"
 

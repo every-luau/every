@@ -4,7 +4,7 @@ Region is a shape that reports what enters and leaves it, every frame, without p
 
 create one with `new` and shape it with the `set_` methods. every frame it checks which parts of the workspace touch it with [Bolt](https://unityjaeger.github.io/Bolt/) and fires `entered` and `left`, and a rule can turn parts into what to report, like the player a limb belongs to
 
-**[Documentation](https://every-luau.github.io/docs/region)**
+**[Documentation](https://every-luau.github.io/region)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Region = { name = "every/region", version = "^0.0.1" }
 embr install
 ```
 
-installs [Bolt](https://unityjaeger.github.io/Bolt/), [Connection](https://every-luau.github.io/docs/connection), [Loop](https://every-luau.github.io/docs/loop), [Observe](https://every-luau.github.io/docs/observe), [Signal](https://every-luau.github.io/docs/signal), [Thread](https://every-luau.github.io/docs/thread) and [Void](https://every-luau.github.io/docs/void) with it
+installs [Bolt](https://unityjaeger.github.io/Bolt/), [Connection](https://every-luau.github.io/connection), [Loop](https://every-luau.github.io/loop), [Observe](https://every-luau.github.io/observe), [Signal](https://every-luau.github.io/signal), [Thread](https://every-luau.github.io/thread) and [Void](https://every-luau.github.io/void) with it
 
 ## Usage
 

@@ -126,17 +126,20 @@ end
 -- each item joining once and leaving once, with `void` holding what it starts
 const function run(observable: any, listener: (item: any, alive: boolean) -> (), void: Void)
 	const items: { [any]: true } = {}
-	observable._producer(function(item: any, alive: boolean)
-		if item == nil then
-			return
-		elseif alive and not items[item] then
-			items[item] = true
-			listener(item, true)
-		elseif not alive and items[item] then
-			items[item] = nil
-			listener(item, false)
-		end
-	end, void)
+	observable._producer(
+		function(item: any, alive: boolean)
+			if item == nil then
+				return
+			elseif alive and not items[item] then
+				items[item] = true
+				listener(item, true)
+			elseif not alive and items[item] then
+				items[item] = nil
+				listener(item, false)
+			end
+		end,
+		void
+	)
 end
 
 --[=[
@@ -156,19 +159,23 @@ end
 function Observable.from_stream<T>(stream: Stream<T>): Observable<T>
 	assert(Stream.is(stream), `[Observable.from_stream] needs a Stream, got a {typeof(stream)}`)
 	return Observable.new(function(emit: (T, boolean) -> (), void: Void)
-		-- the item there now, nil when there is none
 		local current: any = nil
-		void:add(stream:listen(function(value: any)
-			if current ~= nil then
-				const last = current
-				current = nil
-				emit(last, false)
-			end
-			if value ~= nil then
-				current = value
-				emit(value, true)
-			end
-		end))
+
+		void:add(
+			stream:listen(function(value: any)
+				if current ~= nil then
+					const last = current
+					current = nil
+
+					emit(last, false)
+				end
+
+				if value ~= nil then
+					current = value
+					emit(value, true)
+				end
+			end)
+		)
 	end)
 end
 
@@ -220,29 +227,31 @@ function Observable.is(value: any): boolean
 	return type(value) == "table" and getmetatable(value) == Observable
 end
 
--- a Connection that ends with `stop`, kept by `observable` until it is
--- disconnected so [Observable:destroy] can disconnect it
 const function track(observable: any, stop: () -> ()): Connection
 	const connections: Void = observable._connections
 	local connection: Connection
+
 	connection = Connection.new(function()
 		connections:remove(connection)
 		stop()
 	end)
+
 	connections:add(connection)
 	return connection
 end
 
--- runs `observable` for `listener` until the returned function is called,
--- after which nothing is passed on
 const function open(observable: any, listener: (item: any, alive: boolean) -> ()): () -> ()
 	local active = true
 	const void = Void.new()
-	run(observable, function(item: any, alive: boolean)
-		if active then
-			listener(item, alive)
-		end
-	end, void)
+	run(
+		observable,
+		function(item: any, alive: boolean)
+			if active then
+				listener(item, alive)
+			end
+		end,
+		void
+	)
 	return function()
 		active = false
 		void:clean()
@@ -271,25 +280,31 @@ end
 ]=]
 function Observable.subscribe<T>(self: Observable<T>, callback: (brio: Brio<T>) -> ()): Connection
 	const brios: { [any]: Brio<T> } = {}
-	const stop = open(self, function(item: T, alive: boolean)
-		if alive then
-			const brio = Brio.new(item)
-			brios[item] = brio
-			Thread(callback, brio)
-		else
-			const brio = brios[item]
-			brios[item] = nil
-			brio:destroy()
+	const stop = open(
+		self,
+		function(item: T, alive: boolean)
+			if alive then
+				const brio = Brio.new(item)
+				brios[item] = brio
+				Thread(callback, brio)
+			else
+				const brio = brios[item]
+				brios[item] = nil
+				brio:destroy()
+			end
 		end
-	end)
+	)
 
-	return track(self, function()
-		stop()
-		for item, brio in brios do
-			brios[item] = nil
-			brio:destroy()
+	return track(
+		self,
+		function()
+			stop()
+			for item, brio in brios do
+				brios[item] = nil
+				brio:destroy()
+			end
 		end
-	end)
+	)
 end
 
 --[=[
@@ -324,11 +339,15 @@ end
 ]=]
 function Observable.filter<T>(self: Observable<T>, predicate: (item: T) -> boolean): Observable<T>
 	return Observable.new(function(emit: (T, boolean) -> (), void: Void)
-		run(self, function(item: T, alive: boolean)
-			if not alive or predicate(item) then
-				emit(item, alive)
-			end
-		end, void)
+		run(
+			self,
+			function(item: T, alive: boolean)
+				if not alive or predicate(item) then
+					emit(item, alive)
+				end
+			end,
+			void
+		)
 	end)
 end
 
@@ -345,30 +364,38 @@ function Observable.map<T>(self: Observable<T>, transform: (item: T) -> any): an
 	return Observable.new(function(emit: (any, boolean) -> (), void: Void)
 		const mapped: { [any]: any } = {}
 		const counts: { [any]: number } = {}
-		run(self, function(item: T, alive: boolean)
-			if alive then
-				const value = transform(item)
-				if value == nil then
-					return
+		run(
+			self,
+			function(item: T, alive: boolean)
+				if alive then
+					const value = transform(item)
+					if value == nil then
+						return
+					end
+
+					mapped[item] = value
+					counts[value] = (counts[value] or 0) + 1
+
+					if counts[value] == 1 then
+						emit(value, true)
+					end
+				else
+					const value = mapped[item]
+					if value == nil then
+						return
+					end
+
+					mapped[item] = nil
+					counts[value] -= 1
+
+					if counts[value] == 0 then
+						counts[value] = nil
+						emit(value, false)
+					end
 				end
-				mapped[item] = value
-				counts[value] = (counts[value] or 0) + 1
-				if counts[value] == 1 then
-					emit(value, true)
-				end
-			else
-				const value = mapped[item]
-				if value == nil then
-					return
-				end
-				mapped[item] = nil
-				counts[value] -= 1
-				if counts[value] == 0 then
-					counts[value] = nil
-					emit(value, false)
-				end
-			end
-		end, void)
+			end,
+			void
+		)
 	end)
 end
 
@@ -388,8 +415,6 @@ end
 ]=]
 function Observable.flat_map<T>(self: Observable<T>, project: (item: T) -> any): any
 	return Observable.new(function(emit: (any, boolean) -> (), void: Void)
-		-- what each item's observable gives, counted, since two items can give
-		-- the same thing
 		const counts: { [any]: number } = {}
 		const stops: { [any]: () -> () } = {}
 
@@ -398,12 +423,14 @@ function Observable.flat_map<T>(self: Observable<T>, project: (item: T) -> any):
 				if alive then
 					owned[value] = true
 					counts[value] = (counts[value] or 0) + 1
+
 					if counts[value] == 1 then
 						emit(value, true)
 					end
 				elseif owned[value] then
 					owned[value] = nil
 					counts[value] -= 1
+
 					if counts[value] == 0 then
 						counts[value] = nil
 						emit(value, false)
@@ -412,29 +439,35 @@ function Observable.flat_map<T>(self: Observable<T>, project: (item: T) -> any):
 			end
 		end
 
-		run(self, function(item: T, alive: boolean)
-			if alive then
-				const inner = project(item)
-				if inner == nil then
-					return
-				end
-				const owned: { [any]: true } = {}
-				const listener = inner_listener(owned)
-				const stop = open(inner, listener)
-				stops[item] = function()
-					stop()
-					for value in table.clone(owned) do
-						listener(value, false)
+		run(
+			self,
+			function(item: T, alive: boolean)
+				if alive then
+					const inner = project(item)
+					if inner == nil then
+						return
+					end
+
+					const owned: { [any]: true } = {}
+					const listener = inner_listener(owned)
+					const stop = open(inner, listener)
+
+					stops[item] = function()
+						stop()
+						for value in table.clone(owned) do
+							listener(value, false)
+						end
+					end
+				else
+					const stop = stops[item]
+					if stop then
+						stops[item] = nil
+						stop()
 					end
 				end
-			else
-				const stop = stops[item]
-				if stop then
-					stops[item] = nil
-					stop()
-				end
-			end
-		end, void)
+			end,
+			void
+		)
 
 		void:add(function()
 			for item, stop in stops do
@@ -463,12 +496,17 @@ function Observable.count<T>(self: Observable<T>): Stream<number>
 	return Stream.new(function(emit: (number) -> (), void: Void)
 		local count = 0
 		local ready = false
-		run(self, function(_item: T, alive: boolean)
-			count += if alive then 1 else -1
-			if ready then
-				emit(count)
-			end
-		end, void)
+
+		run(
+			self,
+			function(_item: T, alive: boolean)
+				count += if alive then 1 else -1
+				if ready then
+					emit(count)
+				end
+			end,
+			void
+		)
 		ready = true
 		emit(count)
 	end)

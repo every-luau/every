@@ -44,6 +44,7 @@
 	:::
 ]=]
 
+const GroupService = game:GetService("GroupService")
 const MarketplaceService = game:GetService("MarketplaceService")
 const Players = game:GetService("Players")
 const RunService = game:GetService("RunService")
@@ -149,22 +150,13 @@ export type Entry = {
 
 	how [Kernel.start] limits players
 ]=]
-export type Options = {
-	limit: number?,
-	interval: number?,
-}
+export type Options = { limit: number?, interval: number? }
 
-type Role = {
-	name: string,
-	level: number,
-	rules: Rules,
-}
+type Role = { name: string, level: number, rules: Rules }
 
 const Kernel = {}
 
 const roles: { [string]: Role } = {}
-
--- the level each player resolved to, or false when no role matched
 const levels: { [Player]: number | false } = setmetatable({}, { __mode = "k" }) :: any
 
 local started = false
@@ -172,6 +164,7 @@ local started = false
 --[=[
 	@within Kernel
 	@prop executed Signal<Entry>
+	@server
 	@readonly
 
 	fires on the server after every command a player or [Kernel.run] runs, even
@@ -199,11 +192,15 @@ const function matches(player: Player, rules: Rules): (boolean, boolean)
 	local failed = false
 
 	for group, lowest in rules.groups or {} do
-		const ok, rank = pcall(player.GetRankInGroupAsync, player, group)
+		const ok, result = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, group)
 		if not ok then
 			failed = true
-		elseif rank >= lowest then
-			return true, false
+		elseif result.IsMember then
+			for _, role in result.Roles do
+				if role.Rank >= lowest then
+					return true, false
+				end
+			end
 		end
 	end
 
@@ -254,7 +251,6 @@ const function resolve(entity: any): number?
 		end
 	end
 
-	-- a failed web call is asked again next time instead of being remembered
 	if not failed then
 		levels[player] = best or false
 	end
@@ -425,6 +421,7 @@ end
 --[=[
 	@within Kernel
 	@function start
+	@server
 	@param options Options?
 
 	starts Konsole on the server with the roles, the rate limit and the log.
@@ -470,7 +467,11 @@ function Kernel.start(options: Options?)
 		levels[player] = nil
 	end)
 
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _pass: number, purchased: boolean)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(
+		player: Player,
+		_pass: number,
+		purchased: boolean
+	)
 		if purchased then
 			levels[player] = nil
 		end

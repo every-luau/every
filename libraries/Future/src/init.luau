@@ -107,7 +107,6 @@ const function settle(self: Future<...any>, status: Status, values: { n: number,
 	end
 end
 
--- calls `listener` once the future settles, right away if it already has
 const function on_settle(self: Future<...any>, listener: () -> ())
 	if self._status == "pending" then
 		table.insert(self._listeners, listener)
@@ -116,7 +115,6 @@ const function on_settle(self: Future<...any>, listener: () -> ())
 	end
 end
 
--- the error a settled but not resolved future fails with
 const function failure(self: Future<...any>): any
 	return if self._status == "cancelled" then CANCELLED else self._error
 end
@@ -138,10 +136,7 @@ end
 	end)
 	```
 ]=]
-function Future.new<T..., A...>(
-	executor: (pass: (T...) -> (), fail: (err: any) -> (), A...) -> (),
-	...: A...
-): Future<T...>
+function Future.new<T..., A...>(executor: (pass: (T...) -> (), fail: (err: any) -> (), A...) -> (), ...: A...): Future<T...>
 	const self = create()
 
 	const function pass(...: any)
@@ -152,12 +147,15 @@ function Future.new<T..., A...>(
 		settle(self, "rejected", { n = 0 }, err)
 	end
 
-	Thread(function(...: any)
-		const ok, err = pcall(executor :: any, pass, fail, ...)
-		if not ok then
-			fail(err)
-		end
-	end, ...)
+	Thread(
+		function(...: any)
+			const ok, err = pcall(executor :: any, pass, fail, ...)
+			if not ok then
+				fail(err)
+			end
+		end,
+		...
+	)
 
 	return self :: any
 end
@@ -205,9 +203,12 @@ end
 	```
 ]=]
 function Future.try<A..., R...>(callback: (A...) -> R..., ...: A...): Future<(boolean, R...)>
-	return Future.new(function(pass, _, ...)
-		pass(pcall(callback, ...))
-	end, ...) :: any
+	return Future.new(
+		function(pass, _, ...)
+			pass(pcall(callback, ...))
+		end,
+		...
+	) :: any
 end
 
 --[=[
@@ -229,18 +230,21 @@ function Future.all<T>(futures: { Future<T> }): Future<{ T }>
 		end
 
 		for index, future in futures do
-			on_settle(future, function()
-				if future._status ~= "resolved" then
-					fail(failure(future))
-					return
-				end
+			on_settle(
+				future,
+				function()
+					if future._status ~= "resolved" then
+						fail(failure(future))
+						return
+					end
 
-				results[index] = future._values[1]
-				remaining -= 1
-				if remaining == 0 then
-					pass(results)
+					results[index] = future._values[1]
+					remaining -= 1
+					if remaining == 0 then
+						pass(results)
+					end
 				end
-			end)
+			)
 		end
 	end)
 end
@@ -256,13 +260,16 @@ end
 function Future.race<T...>(futures: { Future<T...> }): Future<T...>
 	return Future.new(function(pass, fail)
 		for _, future in futures do
-			on_settle(future, function()
-				if future._status == "resolved" then
-					pass(table.unpack(future._values, 1, future._values.n))
-				else
-					fail(failure(future))
+			on_settle(
+				future,
+				function()
+					if future._status == "resolved" then
+						pass(table.unpack(future._values, 1, future._values.n))
+					else
+						fail(failure(future))
+					end
 				end
-			end)
+			)
 		end
 	end) :: any
 end
@@ -313,9 +320,14 @@ end
 function Future.await<T...>(self: Future<T...>): T...
 	if self._status == "pending" then
 		const thread = coroutine.running()
-		on_settle(self, function()
-			task.spawn(thread)
-		end)
+
+		on_settle(
+			self,
+			function()
+				task.spawn(thread)
+			end
+		)
+
 		coroutine.yield()
 	end
 
@@ -446,6 +458,7 @@ end
 function Future.catch<T...>(self: Future<T...>, callback: (err: any) -> T...): Future<T...>
 	return Future.new(function(pass)
 		const results = (table.pack :: any)(pcall(self.await, self))
+
 		if results[1] then
 			pass(table.unpack(results, 2, results.n))
 		else
@@ -490,14 +503,18 @@ function Future.timeout<T...>(self: Future<T...>, seconds: number, message: stri
 	return Future.new(function(pass, fail)
 		const timer = task.delay(seconds, fail, message or `Future timed out after {seconds} seconds`)
 
-		on_settle(self, function()
-			task.cancel(timer)
-			if self._status == "resolved" then
-				pass((table.unpack :: any)(self._values, 1, self._values.n))
-			else
-				fail(failure(self))
+		on_settle(
+			self,
+			function()
+				task.cancel(timer)
+
+				if self._status == "resolved" then
+					pass((table.unpack :: any)(self._values, 1, self._values.n))
+				else
+					fail(failure(self))
+				end
 			end
-		end)
+		)
 	end) :: any
 end
 

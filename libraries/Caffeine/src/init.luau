@@ -292,7 +292,6 @@ const function keep(target: Target, duration: number?): Connection
 	return connection
 end
 
--- on a client, keep what the server keeps, since the client may own those parts
 if CLIENT then
 	Observe.tag(TAG):filter(is_part):subscribe(function(brio)
 		const void, part = brio:to_void_and_value()

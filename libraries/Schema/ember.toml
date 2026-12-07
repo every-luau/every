@@ -16,6 +16,7 @@ wally = "https://github.com/UpliftGames/wally-index"
 
 [dependencies]
 Lync = { name = "axp3cter/lync", version = "^4.0.3", index = "wally" }
+Table = { name = "every/table", version = "^0.0.1" }
 
 [tools]
 lest = "lest-luau/lest@0.6.0"

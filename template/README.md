@@ -2,7 +2,7 @@
 
 <!-- One line on what it does, the same as `description` in fumablox.toml and ember.toml. -->
 
-**[Documentation](https://every-luau.github.io/docs/template)**
+**[Documentation](https://every-luau.github.io/template)**
 
 ## Installation
 

@@ -2,9 +2,9 @@
 
 Atom is a value you set and follow like a stream
 
-create one with a starting value, change it with `set` or `update`, and listen with `observe`. it only notifies when the value really changes, comparing tables deeply. an atom is a [Stream](https://every-luau.github.io/docs/stream), so `map`, `filter`, `Stream.combine` and [Mount](https://every-luau.github.io/docs/mount) props work with it
+create one with a starting value, change it with `set` or `update`, and listen with `observe`. it only notifies when the value really changes, comparing tables deeply. an atom is a [Stream](https://every-luau.github.io/stream), so `map`, `filter`, `Stream.combine` and [Mount](https://every-luau.github.io/mount) props work with it
 
-**[Documentation](https://every-luau.github.io/docs/atom)**
+**[Documentation](https://every-luau.github.io/atom)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Atom = { name = "every/atom", version = "^0.0.1" }
 embr install
 ```
 
-installs [Connection](https://every-luau.github.io/docs/connection), [Stream](https://every-luau.github.io/docs/stream) and [Thread](https://every-luau.github.io/docs/thread) with it
+installs [Connection](https://every-luau.github.io/connection), [Stream](https://every-luau.github.io/stream) and [Thread](https://every-luau.github.io/thread) with it
 
 ## Usage
 

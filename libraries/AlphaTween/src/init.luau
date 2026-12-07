@@ -30,7 +30,7 @@ export type Connection = Signal.Connection
 export type Signal<T...> = Signal.Signal<T...>
 
 export type AlphaTween = setmetatable<{
-	_info: TweenInfo,
+	_tween_info: TweenInfo,
 	_callback: (alpha: number) -> (),
 	_elapsed: number,
 	_alpha: number,
@@ -44,23 +44,20 @@ export type AlphaTween = setmetatable<{
 	get_alpha: (self: AlphaTween) -> number,
 	get_state: (self: AlphaTween) -> Enum.PlaybackState,
 	is_playing: (self: AlphaTween) -> boolean,
-	get_info: (self: AlphaTween) -> TweenInfo,
+	get_tween_info: (self: AlphaTween) -> TweenInfo,
 	destroy: (self: AlphaTween) -> (),
 }, { __index: AlphaTween }>
 
 const AlphaTween = {}
 AlphaTween.__index = AlphaTween
 
--- where a tween is after `elapsed` seconds: the alpha before easing, or nil
--- while it waits out its delay, and whether it is done. every repeat waits
--- the delay, then goes forward, then back when it reverses
-const function progress(info: TweenInfo, elapsed: number): (number?, boolean)
-	const duration = math.max(info.Time, 0)
-	const delay = math.max(info.DelayTime, 0)
-	const reverses = info.Reverses
+const function progress(tween_tween_info: TweenInfo, elapsed: number): (number?, boolean)
+	const duration = math.max(tween_tween_info.Time, 0)
+	const delay = math.max(tween_tween_info.DelayTime, 0)
+	const reverses = tween_tween_info.Reverses
 	const finish = if reverses then 0 else 1
 	const cycle = delay + duration * (if reverses then 2 else 1)
-	const cycles = if info.RepeatCount < 0 then math.huge else info.RepeatCount + 1
+	const cycles = if tween_tween_info.RepeatCount < 0 then math.huge else tween_tween_info.RepeatCount + 1
 
 	if cycle <= 0 then
 		return finish, true
@@ -91,14 +88,13 @@ const function stop_loop(self: AlphaTween)
 end
 
 const function set_alpha(self: AlphaTween, raw: number)
-	const alpha = TweenService:GetValue(raw, self._info.EasingStyle, self._info.EasingDirection)
+	const alpha = TweenService:GetValue(raw, self._tween_info.EasingStyle, self._tween_info.EasingDirection)
 	self._alpha = alpha
 	self._callback(alpha)
 end
 
--- moves the tween to its elapsed time, calling back and completing it
 const function step(self: AlphaTween)
-	const raw, done = progress(self._info, self._elapsed)
+	const raw, done = progress(self._tween_info, self._elapsed)
 
 	if raw == nil then
 		self._state = Enum.PlaybackState.Delayed
@@ -110,6 +106,7 @@ const function step(self: AlphaTween)
 
 	if done then
 		stop_loop(self)
+
 		self._elapsed = 0
 		self._state = Enum.PlaybackState.Completed
 		self.completed:fire(Enum.PlaybackState.Completed)
@@ -156,7 +153,7 @@ function AlphaTween.new(info: TweenInfo?, callback: (alpha: number) -> ()): Alph
 
 	return setmetatable(
 		{
-			_info = info or TweenInfo.new(),
+			_tween_info = info or TweenInfo.new(),
 			_callback = callback,
 			_elapsed = 0,
 			_alpha = 0,
@@ -232,9 +229,12 @@ function AlphaTween.value<T>(from: T, to: T, info: TweenInfo?, callback: (value:
 	-- checked now, so a value that cannot be lerped errors here rather than every frame
 	AlphaTween.lerp(from, to, 0)
 
-	return AlphaTween.new(info, function(alpha)
-		callback(AlphaTween.lerp(from, to, alpha))
-	end)
+	return AlphaTween.new(
+		info,
+		function(alpha)
+			callback(AlphaTween.lerp(from, to, alpha))
+		end
+	)
 end
 
 --[=[
@@ -267,10 +267,15 @@ function AlphaTween.play(self: AlphaTween): AlphaTween
 		self._elapsed = 0
 	end
 
-	self._loop = self._void:add(Loop(0, function(elapsed: number)
-		self._elapsed += elapsed
-		step(self)
-	end))
+	self._loop = self._void:add(
+		Loop(
+			0,
+			function(elapsed: number)
+				self._elapsed += elapsed
+				step(self)
+			end
+		)
+	)
 	step(self)
 
 	return self
@@ -288,6 +293,7 @@ function AlphaTween.pause(self: AlphaTween): AlphaTween
 		stop_loop(self)
 		self._state = Enum.PlaybackState.Paused
 	end
+
 	return self
 end
 
@@ -303,18 +309,18 @@ end
 ]=]
 function AlphaTween.cancel(self: AlphaTween): AlphaTween
 	const state = self._state
-	if
-		state ~= Enum.PlaybackState.Playing
+	if state ~= Enum.PlaybackState.Playing
 		and state ~= Enum.PlaybackState.Delayed
-		and state ~= Enum.PlaybackState.Paused
-	then
+		and state ~= Enum.PlaybackState.Paused then
 		return self
 	end
 
 	stop_loop(self)
+
 	self._elapsed = 0
 	self._state = Enum.PlaybackState.Cancelled
 	self.completed:fire(Enum.PlaybackState.Cancelled)
+
 	return self
 end
 
@@ -356,13 +362,13 @@ end
 
 --[=[
 	@within AlphaTween
-	@method get_info
+	@method get_tween_info
 	@return TweenInfo
 
 	returns the `TweenInfo` the tween plays with
 ]=]
-function AlphaTween.get_info(self: AlphaTween): TweenInfo
-	return self._info
+function AlphaTween.get_tween_info(self: AlphaTween): TweenInfo
+	return self._tween_info
 end
 
 --[=[

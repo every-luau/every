@@ -4,7 +4,7 @@ Cieluv converts Color3 to and from CIELUV, and blends colors through it
 
 CIELUV is a color space where equal steps look equally different to the eye, so a blend through it keeps the brightness even and skips the muddy gray `Color3:Lerp` goes through between opposite colors
 
-**[Documentation](https://every-luau.github.io/docs/cieluv)**
+**[Documentation](https://every-luau.github.io/cieluv)**
 
 ## Installation
 

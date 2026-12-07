@@ -16,6 +16,7 @@ wally = "https://github.com/UpliftGames/wally-index"
 
 [dependencies]
 Cryptography = { name = "daily3014/cryptography", version = "^3.1.4", index = "wally" }
+Table = { name = "every/table", version = "^0.0.1" }
 # Signal = { name = "every/signal", version = "^0.0.1" }
 
 [tools]

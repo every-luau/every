@@ -1,5 +1,5 @@
 title = "Analystic"
-description = ""
+description = "Analystic logs economy, funnel, journey and custom events to AnalyticsService, and follows currencies saved with Tome."
 gitRepoUrl = "https://github.com/every-luau/every"
 gitSourceBranch = "main"
 

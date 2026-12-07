@@ -27,6 +27,7 @@
 ]=]
 
 const Cryptography = require(script.Parent.Cryptography)
+const Table = require(script.Parent.Table)
 
 const DEFAULT_LUCK = 1
 const DEFAULT_INTENSITY = 10 -- the higher it is, the less luck changes the weights
@@ -196,26 +197,12 @@ end
 
 -- `a + b` merges two weights into a new one, `b` winning on keys and intensity
 Weight.__add = function<K>(self: Weight<K>, other: Weight<K>): Weight<K>
-	const weights = table.clone(self._weights)
-	for key, weight in other._weights do
-		weights[key] = weight
-	end
-
-	return Weight.new(weights, other._intensity)
+	return Weight.new(Table.merge(self._weights, other._weights), other._intensity)
 end
 
 -- prints like `Weight { a = 1, b = 2 }`, keys sorted
 Weight.__tostring = function<K>(self: Weight<K>): string
-	const entries = {}
-	for key, weight in self._weights do
-		table.insert(entries, `{key} = {weight}`)
-	end
-	table.sort(entries)
-
-	if #entries == 0 then
-		return "Weight {}"
-	end
-	return `Weight \{ {table.concat(entries, ", ")} }`
+	return `Weight {Table.repr(self._weights, { pretty = false })}`
 end
 
 return table.freeze({

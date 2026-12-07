@@ -50,7 +50,6 @@ const WIN = 1
 const DRAW = 0.5
 const LOSS = 0
 
--- the standard deviation of a normal law is its scale over this
 const SQRT2 = math.sqrt(2)
 
 --[=[
@@ -97,6 +96,7 @@ const function fide(rating: number): number
 	elseif rating >= 2100 then
 		return 24
 	end
+
 	return 32
 end
 
@@ -172,8 +172,10 @@ end
 ]=]
 function Config.set_scale(self: Config, scale: number): Config
 	assert(type(scale) == "number" and scale > 0, "[Elo] set_scale needs a number above 0")
+
 	const fields: any = self
 	fields._scale = scale
+
 	return self
 end
 
@@ -187,8 +189,10 @@ end
 ]=]
 function Config.set_initial(self: Config, initial: number): Config
 	assert(type(initial) == "number", "[Elo] set_initial needs a number")
+
 	const fields: any = self
 	fields._initial = initial
+
 	return self
 end
 
@@ -202,8 +206,10 @@ end
 ]=]
 function Config.set_floor(self: Config, floor: number): Config
 	assert(type(floor) == "number", "[Elo] set_floor needs a number")
+
 	const fields: any = self
 	fields._floor = floor
+
 	return self
 end
 
@@ -218,8 +224,10 @@ end
 ]=]
 function Config.set_series(self: Config, series: boolean): Config
 	assert(type(series) == "boolean", "[Elo] set_series needs a boolean")
+
 	const fields: any = self
 	fields._series = series
+
 	return self
 end
 
@@ -260,16 +268,16 @@ const function expected_score(config: Config, rating_a: number, rating_b: number
 	return 1 / (1 + 10 ^ ((rating_b - rating_a) / (config :: any)._scale))
 end
 
--- the K of `config` for `rating`
 const function k_of(config: any, rating: number): number
 	const k_factor: K = config._k
+
 	if type(k_factor) == "number" then
 		return k_factor
 	end
+
 	return (k_factor :: (rating: number) -> number)(rating)
 end
 
--- how far the first player did above what was expected, over every game
 const function surprise(config: any, results: number | { number }, expectation: number): number
 	if type(results) == "number" then
 		assert(results >= 0 and results <= 1, "[Elo] a result is a score from 0 to 1")
@@ -286,6 +294,7 @@ const function surprise(config: any, results: number | { number }, expectation: 
 				losses += 1
 			end
 		end
+
 		const score = if wins > losses then WIN elseif wins < losses then LOSS else DRAW
 		return math.max(wins, losses, 1) * (score - expectation)
 	end
@@ -295,6 +304,7 @@ const function surprise(config: any, results: number | { number }, expectation: 
 		assert(type(score) == "number" and score >= 0 and score <= 1, "[Elo] a result is a score from 0 to 1")
 		total += score - expectation
 	end
+
 	return total
 end
 
@@ -325,6 +335,7 @@ const function rate(config: Config, rating_a: number, rating_b: number, results:
 	const fields = config :: any
 	const new_rating_a = math.max(fields._floor, rating_a + k_of(fields, rating_a) * gap)
 	const new_rating_b = math.max(fields._floor, rating_b - k_of(fields, rating_b) * gap)
+
 	return new_rating_a, new_rating_b
 end
 
@@ -350,8 +361,6 @@ const function delta(config: Config, rating_a: number, rating_b: number, results
 	return new_rating_a - rating_a, new_rating_b - rating_b
 end
 
--- the chance a normal variable is below `z_score`, the error function being
--- the approximation 7.1.26 of Abramowitz and Stegun, within 1.5e-7
 const function cdf(z_score: number): number
 	const scaled = math.abs(z_score) / SQRT2
 	const term = 1 / (1 + 0.3275911 * scaled)
@@ -364,11 +373,30 @@ end
 -- the z score a normal variable is below with chance `share`, by the
 -- rational approximation of Peter Acklam, within 1.2e-9. the middle uses the
 -- CENTER coefficients, the tails the TAIL ones
-const CENTER_TOP = { -3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00 }
-const CENTER_BOTTOM = { -5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01 }
-const TAIL_TOP = { -7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00 }
+const CENTER_TOP = {
+	-3.969683028665376e+01,
+	2.209460984245205e+02,
+	-2.759285104469687e+02,
+	1.383577518672690e+02,
+	-3.066479806614716e+01,
+	2.506628277459239e+00,
+}
+const CENTER_BOTTOM = {
+	-5.447609879822406e+01,
+	1.615858368580409e+02,
+	-1.556989798598866e+02,
+	6.680131188771972e+01,
+	-1.328068155288572e+01,
+}
+const TAIL_TOP = {
+	-7.784894002430293e-03,
+	-3.223964580411365e-01,
+	-2.400758277161838e+00,
+	-2.549732539343734e+00,
+	4.374664141464968e+00,
+	2.938163982698783e+00,
+}
 const TAIL_BOTTOM = { 7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00 }
--- below this share, or above one minus it, the tail coefficients are used
 const LOW = 0.02425
 
 const function tail(root: number): number
@@ -386,15 +414,16 @@ const function quantile(share: number): number
 	const centered = share - 0.5
 	const squared = centered * centered
 	const top, bottom = CENTER_TOP, CENTER_BOTTOM
-	const numerator = ((((top[1] * squared + top[2]) * squared + top[3]) * squared + top[4]) * squared + top[5]) * squared
+	const numerator = ((((top[1] * squared + top[2]) * squared + top[3]) * squared + top[4]) * squared + top[5])
+		* squared
 		+ top[6]
-	const denominator = (
-		((((bottom[1] * squared + bottom[2]) * squared + bottom[3]) * squared + bottom[4]) * squared + bottom[5]) * squared
-	) + 1
+	const denominator = (((((bottom[1] * squared + bottom[2]) * squared + bottom[3]) * squared + bottom[4]) * squared
+		+ bottom[5])
+		* squared)
+		+ 1
 	return numerator * centered / denominator
 end
 
--- the spread of ratings around the initial one, as a normal law
 const function deviation(config: any): number
 	return config._scale / SQRT2
 end
@@ -437,7 +466,11 @@ end
 ]=]
 const function rating_at_percentile(config: Config, share: number): number
 	assert(is(config), "[Elo] needs a config from Elo.new")
-	assert(type(share) == "number" and share > 0 and share < 1, "[Elo] rating_at_percentile needs a share above 0 and below 1")
+	assert(
+		type(share) == "number" and share > 0 and share < 1,
+		"[Elo] rating_at_percentile needs a share above 0 and below 1"
+	)
+
 	const fields = config :: any
 	return fields._initial + quantile(share) * deviation(fields)
 end

@@ -4,7 +4,7 @@ Weight picks random keys from a table of weights, with an optional luck factor
 
 give it a table of keys to weights, then call `generate`. a key with a weight of 10 comes up ten times as often as one with a weight of 1. rolls come from the CSPRNG of [rbx-cryptography](https://github.com/daily3014/rbx-cryptography), so they can't be predicted
 
-**[Documentation](https://every-luau.github.io/docs/weight)**
+**[Documentation](https://every-luau.github.io/weight)**
 
 ## Installation
 
@@ -17,7 +17,7 @@ Weight = { name = "every/weight", version = "^0.0.1" }
 embr install
 ```
 
-installs [rbx-cryptography](https://github.com/daily3014/rbx-cryptography) with it
+installs [rbx-cryptography](https://github.com/daily3014/rbx-cryptography) and [Table](https://every-luau.github.io/table) with it
 
 ## Usage
 

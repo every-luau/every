@@ -22,7 +22,7 @@ if RunService:IsServer() then
 		round:set_speed(-0.5)
 	end)
 else
-	local round = Clock.get("Round"):await()
+	local round = Clock.client("Round"):await()
 
 	-- Every frame while it runs.
 	round:observe(function(time)

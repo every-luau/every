@@ -62,11 +62,7 @@ export type Rule = (part: BasePart) -> any
 export type Predicate = (part: BasePart) -> boolean
 
 -- the shape of a part, kept until its size or shape changes
-type PartShape = {
-	size: Vector3,
-	kind: any,
-	shape: Shape,
-}
+type PartShape = { size: Vector3, kind: any, shape: Shape }
 
 export type Region = setmetatable<{
 	_cframe: CFrame,
@@ -76,18 +72,13 @@ export type Region = setmetatable<{
 	_rule: Rule | false,
 	_filters: { (value: any) -> boolean },
 	_enabled: boolean,
-	-- the part the region follows, and its offset from it
 	_target: BasePart | false,
 	_offset: CFrame,
 	_checked_at: number,
-	-- the connections that track the parts of the root and check on their own
 	_tracking: Connection,
 	_loop: Connection,
-	-- every part in the root
 	_parts: { [BasePart]: true },
-	-- the parts inside and the value each one counts for
 	_inside: { [BasePart]: any },
-	-- the values inside and how many of their parts are
 	_counts: { [any]: number },
 	_shapes: { [BasePart]: PartShape },
 	_void: Void.Void,
@@ -125,9 +116,7 @@ export type Region = setmetatable<{
 	destroy: (self: Region) -> (),
 }, { __index: Region }>
 
--- how close counts as touching, in studs
 const TOLERANCE = 1e-4
--- a point, for contains_point
 const POINT = Bolt.create_sphere(0)
 
 const Region = {}
@@ -168,7 +157,6 @@ Region.__index = Region
 function Region.is(obj: any): boolean
 	return type(obj) == "table" and getmetatable(obj) == Region
 end
-
 
 --[=[
 	@within Region
@@ -240,10 +228,10 @@ function Region.set_size(self: Region, size: Vector3): Region
 	return self:set_shape(Bolt.create_box(size))
 end
 
--- the Bolt shape of `part`. meshes and unions are checked as their box
 const function shape_of(part: BasePart): Shape
 	if part:IsA("Part") then
 		const ok, shape = pcall(Bolt.create_from_part, part :: Part)
+
 		if ok then
 			return shape
 		end
@@ -252,6 +240,7 @@ const function shape_of(part: BasePart): Shape
 	elseif part:IsA("CornerWedgePart") then
 		return Bolt.create_corner_wedge(part.Size)
 	end
+
 	return Bolt.create_box(part.Size)
 end
 
@@ -317,12 +306,9 @@ const function part_shape(self: Region, part: BasePart): Shape
 	return cached.shape
 end
 
--- whether `part` touches the shape right now
 const function touches(self: Region, part: BasePart): boolean
 	const cframe = part.CFrame
 
-	-- when the spheres around both shapes don't touch, the shapes can't either,
-	-- which skips most parts before the narrow check
 	const distance = vector.magnitude((cframe.Position - self._cframe.Position) :: any)
 	if distance > self._radius + vector.magnitude(part.Size :: any) / 2 + TOLERANCE then
 		return false
@@ -331,7 +317,6 @@ const function touches(self: Region, part: BasePart): boolean
 	return Bolt.dispatch.gjk.intersects(self._cframe, self._shape, cframe, part_shape(self, part), TOLERANCE)
 end
 
--- the value `part` counts for right now, or nil when it is outside or ignored
 const function value_of(self: Region, part: BasePart): any
 	const predicate = self._predicate
 	if (predicate and not predicate(part)) or not touches(self, part) then
@@ -361,6 +346,7 @@ const function check(self: Region)
 
 	const inside: { [BasePart]: any } = {}
 	const counts: { [any]: number } = {}
+
 	for part in self._parts do
 		const value = value_of(self, part)
 		if value ~= nil then
@@ -378,6 +364,7 @@ const function check(self: Region)
 			self.left:fire(value)
 		end
 	end
+
 	for value in counts do
 		if not old[value] then
 			self.entered:fire(value)
@@ -390,30 +377,31 @@ const function check(self: Region)
 	self.stepped:fire(delta_time)
 end
 
--- tracks the parts in `root`
 const function track(self: Region, root: Instance)
-	const tracking = Observe.descendants(root)
-		:filter(function(descendant)
-			return descendant:IsA("BasePart")
+	const tracking = Observe.descendants(root):filter(function(descendant)
+		return descendant:IsA("BasePart")
+	end):subscribe(function(brio)
+		const part_void, part = brio:to_void_and_value()
+		self._parts[part :: BasePart] = true
+
+		part_void:add(function()
+			self._parts[part :: BasePart] = nil
+			self._shapes[part :: BasePart] = nil
 		end)
-		:subscribe(function(brio)
-			const part_void, part = brio:to_void_and_value()
-			self._parts[part :: BasePart] = true
-			part_void:add(function()
-				self._parts[part :: BasePart] = nil
-				self._shapes[part :: BasePart] = nil
-			end)
-		end)
+	end)
+
 	self._tracking = self._void:add(tracking)
 end
 
--- checks every `interval` seconds while enabled
 const function schedule(self: Region, interval: number)
-	const loop = Loop(interval, function()
-		if self._enabled then
-			check(self)
+	const loop = Loop(
+		interval,
+		function()
+			if self._enabled then
+				check(self)
+			end
 		end
-	end)
+	)
 	self._loop = self._void:add(loop)
 end
 
@@ -435,28 +423,31 @@ end
 function Region.new(): Region
 	const void = Void.new()
 	const shape = Bolt.create_box(Vector3.one)
-	const region: Region = setmetatable({
-		_cframe = CFrame.identity,
-		_shape = shape,
-		_radius = Bolt.circumradius(shape),
-		_predicate = false,
-		_rule = false,
-		_filters = {},
-		_enabled = true,
-		_target = false,
-		_offset = CFrame.identity,
-		_checked_at = os.clock(),
-		_tracking = nil :: any,
-		_loop = nil :: any,
-		_parts = {},
-		_inside = {},
-		_counts = {},
-		_shapes = {},
-		_void = void,
-		entered = void:add(Signal.new()),
-		left = void:add(Signal.new()),
-		stepped = void:add(Signal.new()),
-	}, Region) :: any
+	const region: Region = setmetatable(
+		{
+			_cframe = CFrame.identity,
+			_shape = shape,
+			_radius = Bolt.circumradius(shape),
+			_predicate = false,
+			_rule = false,
+			_filters = {},
+			_enabled = true,
+			_target = false,
+			_offset = CFrame.identity,
+			_checked_at = os.clock(),
+			_tracking = nil :: any,
+			_loop = nil :: any,
+			_parts = {},
+			_inside = {},
+			_counts = {},
+			_shapes = {},
+			_void = void,
+			entered = void:add(Signal.new()),
+			left = void:add(Signal.new()),
+			stepped = void:add(Signal.new()),
+		},
+		Region
+	) :: any
 
 	track(region, workspace)
 	schedule(region, 0)
@@ -520,6 +511,7 @@ end
 function Region.follow(self: Region, part: BasePart?, offset: CFrame?): Region
 	self._target = part or false
 	self._offset = offset or CFrame.identity
+
 	return self
 end
 
@@ -662,11 +654,13 @@ end
 ]=]
 function Region.contains_parts(self: Region, parts: { BasePart }, mode: ("Any" | "All")?): boolean
 	const any = mode == "Any"
+
 	for _, part in parts do
 		if self:contains_part(part) == any then
 			return any
 		end
 	end
+
 	return not any
 end
 
@@ -682,6 +676,7 @@ end
 ]=]
 function Region.contains_region(self: Region, other: Region): boolean
 	const min, max = Bolt.shape_aabb(CFrame.identity, other._shape)
+
 	for _, x in { min.x, max.x } do
 		for _, y in { min.y, max.y } do
 			for _, z in { min.z, max.z } do
@@ -691,6 +686,7 @@ function Region.contains_region(self: Region, other: Region): boolean
 			end
 		end
 	end
+
 	return true
 end
 
@@ -733,11 +729,13 @@ function Region.observe(self: Region, callback: (value: any, void: Void.Void) ->
 	void:add(self.entered:connect(add))
 	const left = self.left:connect(function(value)
 		const value_void = voids[value]
+
 		if value_void then
 			voids[value] = nil
 			void:clean_item(value_void)
 		end
 	end)
+
 	void:add(left)
 
 	for value in self._counts do
